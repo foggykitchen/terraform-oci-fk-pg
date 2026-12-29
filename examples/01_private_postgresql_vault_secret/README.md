@@ -180,8 +180,7 @@ Run the commands shown in the transcript. Always use the database FQDN for certi
 
 These screenshots document the 2026-12-29 deployment. Resource identifiers, individual IP addresses, hostnames and account details are masked. The subnet ranges match the example configuration.
 
-<details>
-<summary><strong>Network and access controls · 01–05</strong></summary>
+### Network and access controls · 01–05
 
 **01 · Private regional subnets**
 
@@ -213,10 +212,7 @@ The running E4 Flex instance has one OCPU, 8 GB of memory and no public IP.
 
 ![Private client](images/oci_postgresql_private_access_oci_console5.jpg)
 
-</details>
-
-<details>
-<summary><strong>Credentials and database · 06–09</strong></summary>
+### Credentials and database · 06–09
 
 **06 · Vault secret versions**
 
@@ -242,10 +238,7 @@ The only node was active and served as the primary.
 
 ![Database system nodes](images/oci_postgresql_private_access_oci_console9.jpg)
 
-</details>
-
-<details>
-<summary><strong>Recovery settings and runtime access · 10–12</strong></summary>
+### Recovery settings and runtime access · 10–12
 
 **10 · Automatic backup**
 
@@ -264,8 +257,6 @@ Daily backups and point-in-time recovery each had seven days of retention. The m
 The one-hour port forwarding session targeted TCP 22 on the private client. The client opened the database connection on TCP 5432.
 
 ![Bastion session](images/oci_postgresql_private_access_oci_console12.jpg)
-
-</details>
 
 ## 🔄 ForceNew
 
