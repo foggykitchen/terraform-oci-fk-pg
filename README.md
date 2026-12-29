@@ -1,10 +1,44 @@
-# FoggyKitchen OCI Database with PostgreSQL
+# terraform-oci-fk-pg
+
+Reusable **Terraform/OpenTofu module** for **OCI Database with PostgreSQL**. Part of the [FoggyKitchen.com training ecosystem](https://foggykitchen.com/).
+
+---
+
+## 🎯 Purpose
 
 Create one private OCI Database with PostgreSQL system in an existing subnet. The module sets credentials, optimized storage, backups, point-in-time recovery (PITR) and maintenance. It can also create a PostgreSQL configuration. SQL remains an operator task.
 
-**Requirements** — OpenTofu or Terraform >= 1.11.0 and `oracle/oci >= 9.12.1, < 10.0.0`. Configure OCI in the calling stack. Local tests use OpenTofu.
+## ✨ Features and Scope
 
-## Quick start
+- Attach the private endpoint to an existing subnet and network security groups.
+- Reference an existing Vault secret by version or supply a sensitive password.
+- Select an existing configuration or manage overrides and administrative extensions.
+- Schedule automatic backups, PITR and maintenance independently.
+- Export the primary endpoint, CA certificate and a password-free connection URI.
+
+## 📂 Repository Structure
+
+```text
+terraform-oci-fk-pg/
+├── inputs.tf
+├── main.tf
+├── outputs.tf
+├── versions.tf
+├── datasources.tf
+├── locals.tf
+├── examples/
+│   ├── 01_private_postgresql_vault_secret/
+│   └── 02_configuration_and_pgvector/
+├── tests/oci9.tftest.hcl
+├── scripts/oci9_check.py
+└── docs/validation.md
+```
+
+## 📋 Requirements
+
+OpenTofu or Terraform >= 1.11.0 and `oracle/oci >= 9.12.1, < 10.0.0`. Configure OCI in the calling stack. Local tests use OpenTofu.
+
+## 🚀 Usage
 
 From an example two directories below this checkout, using an existing versioned Vault secret:
 
@@ -24,9 +58,11 @@ module "pg" {
 }
 ```
 
-See [private access and Vault](examples/01_private_postgresql_vault_secret/) and [configuration and pgvector](examples/02_configuration_and_pgvector/). Both examples build their own network and use this checkout. External modules use exact tags.
+## 🧩 Examples
 
-## Inputs
+See [private access and Vault](examples/01_private_postgresql_vault_secret/) and [configuration and pgvector](examples/02_configuration_and_pgvector/). The [training guide](examples/README.md) compares their goals. Both examples build their own network and use this checkout. External modules use exact tags.
+
+## 📥 Inputs
 
 | Input | Default | Meaning |
 |---|---|---|
@@ -92,7 +128,7 @@ Review the plan and prepare recovery before any replacement. This module does no
 
 The provider has update paths for credentials, NSGs, sizing, IOPS, policies and configuration association. Changes may interrupt service. It sends `apply_config` on configuration changes or resize, defaulting to RELOAD. Changing that flag alone does not request a restart. Instance count is fixed at 1.
 
-## Outputs
+## 📤 Outputs
 
 | Name | Value |
 |---|---|
@@ -104,9 +140,9 @@ The provider has update paths for credentials, NSGs, sizing, IOPS, policies and 
 | `instance_ids` | List of instance IDs |
 | `connection_hint` | Password-free PostgreSQL URI for the postgres database with verify-full |
 
-## Evidence and cost
+## ✅ Validation and Costs
 
-**STATIC only** for credentials, networking, sizing, configuration, policy mapping, outputs and both example plans. The SQL file has only been reviewed. No DEPLOYED or RUNTIME evidence. See [verification, costs and live checklist](docs/validation.md). [OCI pricing](https://www.oracle.com/cloud/price-list/) includes service fees, compute, storage, performance units and backups. Retained backups may continue to cost money after deletion. Validate the estimate with the owner before any live work.
+**DEPLOYED** for [example 01](examples/01_private_postgresql_vault_secret/README.md) in Frankfurt on 2026-12-29. OpenTofu created 18 resources in about 6 min 29 s. **RUNTIME** checks confirmed PostgreSQL 16.15 over TLS 1.3 with hostname verification from the private client through OCI Bastion. Cleanup removed all 18 managed resources in 6 minutes. OCI retained two PITR backups with seven-day retention. **STATIC** for example 02 and its managed configuration. See [verification, costs and live checklist](docs/validation.md). [OCI pricing](https://www.oracle.com/cloud/price-list/) includes service fees, compute, storage, performance units and backups. Retained backups may continue to cost money after deletion. Validate the estimate with the owner before any live work.
 
 ## Not in this release
 
@@ -117,4 +153,17 @@ The provider has update paths for credentials, NSGs, sizing, IOPS, policies and 
 - VCN, subnet, NSG or IAM creation in the root module
 - SQL execution, extension installation or PostgreSQL provider
 
-[Support](SUPPORT.md) · [UPL 1.0](LICENSE) · [Changelog](CHANGELOG.md)
+## 🆘 Support
+
+See [SUPPORT.md](SUPPORT.md) and the [changelog](CHANGELOG.md). Include sanitized reproduction steps and validation results when reporting an issue.
+
+---
+
+## 🪪 License
+
+Licensed under the **Universal Permissive License (UPL), Version 1.0**.
+See [LICENSE](LICENSE) for details.
+
+---
+
+© 2026 [FoggyKitchen.com](https://foggykitchen.com) - Cloud. Code. Clarity.

@@ -1,4 +1,11 @@
+mock_provider "tls" {
+  mock_resource "tls_private_key" {
+    defaults = { public_key_openssh = "mock-public-key" }
+  }
+}
+
 mock_provider "oci" {
+  alias = "target"
   mock_data "oci_psql_db_system_connection_detail" {
     defaults = {
       ca_certificate      = "mock-ca"
@@ -59,7 +66,6 @@ variables {
   tenancy_ocid            = "ocid1.tenancy.oc1..example"
   compartment_id          = "ocid1.compartment.oc1..example"
   admin_cidr              = "192.0.2.1/32"
-  ssh_public_key          = "<operator SSH public key>"
   password_secret_id      = "ocid1.vaultsecret.oc1..example"
   password_secret_version = "1"
 }
@@ -67,7 +73,39 @@ variables {
 run "private_stack" {
   command = plan
   assert {
+    condition = (
+      length(tls_private_key.client) == 1 &&
+      tls_private_key.client[0].algorithm == "RSA" &&
+      tls_private_key.client[0].rsa_bits == 4096 &&
+      output.ssh_public_key == "mock-public-key"
+    )
+    error_message = "Expected a generated RSA-4096 client key."
+  }
+  assert {
     condition     = module.pg.db_version == "16" && module.pg.admin_username == "fkadmin" && module.pg.configuration_id == null
     error_message = "Unexpected PostgreSQL version, administrator or configuration."
+  }
+}
+
+run "bastion_in_client_subnet" {
+  command = plan
+  assert {
+    condition = (
+      length(module.network.subnet_ids) == 2 &&
+      module.bastion.bastion_target_subnet_id == module.network.subnet_ids["client"] &&
+      contains(keys(module.network.subnet_ids), "database")
+    )
+    error_message = "Expected only client and database subnets, with Bastion targeting the client subnet."
+  }
+}
+
+run "existing_ssh_key" {
+  command = plan
+  variables {
+    ssh_public_key = "external-public-key"
+  }
+  assert {
+    condition     = length(tls_private_key.client) == 0 && output.ssh_public_key == var.ssh_public_key && output.ssh_private_key_pem == null
+    error_message = "An external SSH key must disable key generation."
   }
 }

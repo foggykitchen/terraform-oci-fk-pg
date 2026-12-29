@@ -25,3 +25,8 @@ examples/**/*.tfplan
 *.plan
 plan.out
 tfplan
+
+client-ssh.*
+
+# Unredacted OCI Console captures
+/examples/01_private_postgresql_vault_secret/.local/

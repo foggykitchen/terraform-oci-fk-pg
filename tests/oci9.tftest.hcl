@@ -57,19 +57,19 @@ run "defaults" {
 
 run "connection" {
   command = plan
-  module {
-    source = "./modules/connection"
-  }
   variables {
-    db_system_id   = "ocid1.postgresqldbsystem.oc1..example"
-    admin_username = "fkadmin"
+    admin_credentials = {
+      username                = "otheradmin"
+      password_secret_id      = "ocid1.vaultsecret.oc1..example"
+      password_secret_version = "2"
+    }
   }
   assert {
     condition = (
       output.ca_certificate == "mock-ca" &&
       output.primary_endpoint.ip_address == "10.0.0.5" && output.primary_endpoint.port == 5432 &&
       output.primary_endpoint.fqdn == "db.example" &&
-      output.connection_hint == "postgresql://fkadmin@db.example:5432/postgres?sslmode=verify-full"
+      output.connection_hint == "postgresql://otheradmin@db.example:5432/postgres?sslmode=verify-full"
     )
     error_message = "Unexpected connection or identity outputs."
   }

@@ -1,5 +1,5 @@
-output "client_ip" { value = module.access.client_ip }
-output "bastion_id" { value = module.access.bastion_id }
+output "client_ip" { value = module.client.instance_private_ip }
+output "bastion_id" { value = module.bastion.bastion_id }
 output "primary_endpoint" { value = module.pg.primary_endpoint }
 output "connection_hint" { value = module.pg.connection_hint }
 output "ca_certificate" { value = module.pg.ca_certificate }
