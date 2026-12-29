@@ -1,5 +1,6 @@
 module "client" {
   source                   = "git::https://github.com/foggykitchen/terraform-oci-fk-compute.git?ref=v0.3.0"
+  providers                = { oci = oci.target }
   name                     = "${local.name}-client"
   compartment_ocid         = var.compartment_id
   tenancy_ocid             = var.tenancy_ocid
@@ -10,5 +11,5 @@ module "client" {
   subnet_id                = module.network.subnet_ids["client"]
   nsg_ids                  = module.client_nsg.nsg_ids
   assign_public_ip         = false
-  ssh_authorized_keys      = [var.ssh_public_key]
+  ssh_authorized_keys      = [local.ssh_public_key]
 }

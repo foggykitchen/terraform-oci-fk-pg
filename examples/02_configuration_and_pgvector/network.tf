@@ -1,5 +1,6 @@
 module "network" {
   source                  = "git::https://github.com/foggykitchen/terraform-oci-fk-vcn.git?ref=v0.3.0"
+  providers               = { oci = oci.target }
   compartment_ocid        = var.compartment_id
   name                    = local.name
   dns_label               = "fkpg"

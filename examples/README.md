@@ -13,7 +13,7 @@ These two examples belong to the [FoggyKitchen.com training ecosystem](https://f
 
 ## Before You Start
 
-Use OpenTofu 1.11 or later and OCI provider 9.12.1 or later within major version 9. For live use, prepare an existing compartment, a versioned Vault secret and a trusted public IPv4 /32. Example 01 generates an SSH key pair with the TLS provider by default. Example 02 requires your SSH public key. Review the [cost estimate and approvals](../docs/validation.md). Running both examples creates two billable stacks.
+Use OpenTofu 1.11 or later and OCI provider 9.12.1 or later within major version 9. For live use, prepare an existing compartment, a versioned Vault secret and a trusted public IPv4 /32. Both examples generate an SSH key pair with the TLS provider by default. Generated private keys persist in state. Set `ssh_public_key` to use your own key pair. Review the [cost estimate and approvals](../docs/validation.md). Running both examples creates two billable stacks.
 
 ## How to Use
 
