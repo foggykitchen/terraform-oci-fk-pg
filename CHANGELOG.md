@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.1 — 2026-12-29
+
+- Documented all 21 root inputs and 10 outputs, including defaults, units and replacement behavior.
+- Added a CI check for missing or blank root input and output descriptions.
+- Documentation only, with no resource or plan changes.
+
 ## [v0.1.0](https://github.com/foggykitchen/terraform-oci-fk-pg/releases/tag/v0.1.0) — 2026-12-29
 
 - Added one private OCI Database with PostgreSQL system, versioned Vault or sensitive plaintext credentials, storage controls, maintenance, automatic backups and PITR.

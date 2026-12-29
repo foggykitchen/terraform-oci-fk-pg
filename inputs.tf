@@ -9,8 +9,9 @@ variable "compartment_id" {
 }
 
 variable "display_name" {
-  type     = string
-  nullable = false
+  description = "Nonblank DB system display name, 1–255 characters."
+  type        = string
+  nullable    = false
   validation {
     condition     = length(trimspace(var.display_name)) > 0 && length(var.display_name) <= 255
     error_message = "Supply a nonblank name of up to 255 characters."
@@ -18,8 +19,9 @@ variable "display_name" {
 }
 
 variable "db_version" {
-  type     = string
-  nullable = false
+  description = "Required PostgreSQL major version (14, 15, 16 or 17) with no default. Changing it replaces the DB system because in-place major upgrades are disabled."
+  type        = string
+  nullable    = false
   validation {
     condition     = contains(["14", "15", "16", "17"], var.db_version)
     error_message = "Select PostgreSQL major version 14, 15, 16 or 17."
@@ -27,12 +29,13 @@ variable "db_version" {
 }
 
 variable "description" {
-  type    = string
-  default = null
+  description = "Optional description of the DB system."
+  type        = string
+  default     = null
 }
 
 variable "subnet_id" {
-  description = "Existing private IPv4-only subnet OCID. Changing it replaces the system."
+  description = "Existing private IPv4-only subnet OCID. Changing it replaces the DB system."
   type        = string
   nullable    = false
   validation {
@@ -42,25 +45,29 @@ variable "subnet_id" {
 }
 
 variable "nsg_ids" {
-  type    = list(string)
-  default = []
+  description = "OCIDs of existing network security groups for the DB endpoint. The default empty list attaches none."
+  type        = list(string)
+  default     = []
 }
 
 variable "primary_db_endpoint_private_ip" {
-  type    = string
-  default = null
+  description = "Optional fixed private IP in subnet_id (null lets OCI choose). Changing it replaces the DB system."
+  type        = string
+  default     = null
 }
 
 variable "shape" {
-  type     = string
-  default  = "PostgreSQL.VM.Standard.E5.Flex"
-  nullable = false
+  description = "PostgreSQL shape name, default PostgreSQL.VM.Standard.E5.Flex (verify regional availability). Fixed shapes with a suffix such as .2.32GB skip the Flex sizing check."
+  type        = string
+  default     = "PostgreSQL.VM.Standard.E5.Flex"
+  nullable    = false
 }
 
 variable "instance_ocpu_count" {
-  type     = number
-  default  = 1
-  nullable = false
+  description = "Whole number of OCPUs per DB instance, with a minimum and default of 1."
+  type        = number
+  default     = 1
+  nullable    = false
   validation {
     condition     = var.instance_ocpu_count >= 1 && floor(var.instance_ocpu_count) == var.instance_ocpu_count
     error_message = "Supply a positive whole number of OCPUs."
@@ -68,12 +75,14 @@ variable "instance_ocpu_count" {
 }
 
 variable "instance_memory_size_in_gbs" {
-  type     = number
-  default  = 16
-  nullable = false
+  description = "Memory per DB instance in GB, default 16. Flex shapes require whole GB, at least 16 GB total and 1–64 GB per OCPU."
+  type        = number
+  default     = 16
+  nullable    = false
 }
 
 variable "storage" {
+  description = "Storage uses is_regionally_durable (default true), availability_domain (required exactly when false) and optional iops. Changing durability or availability domain replaces the DB system."
   type = object({
     is_regionally_durable = optional(bool, true)
     availability_domain   = optional(string)
@@ -84,7 +93,7 @@ variable "storage" {
 }
 
 variable "admin_credentials" {
-  description = "Administrator name and, in Vault mode, the existing secret OCID and version."
+  description = "Administrator username and, for Vault, the existing secret OCID (password_secret_id) and positive version number (password_secret_version). Changing the username replaces the DB system."
   type = object({
     username                = string
     password_secret_id      = optional(string)
@@ -105,19 +114,20 @@ variable "admin_credentials" {
 }
 
 variable "admin_password" {
-  description = "Explicit plaintext alternative. Sensitive but persisted in state."
+  description = "Plaintext administrator password, mutually exclusive with admin_credentials.password_secret_id. This sensitive value persists in state."
   type        = string
   default     = null
   sensitive   = true
 }
 
 variable "config_id" {
-  type    = string
-  default = null
+  description = "Existing compatible configuration OCID, mutually exclusive with configuration. OCI uses service defaults when both are null."
+  type        = string
+  default     = null
 }
 
 variable "configuration" {
-  description = "Set to create a configuration in place of using config_id."
+  description = "Create a configuration instead of using config_id, with optional display_name and description. Supply at least one entry in the overrides map or admin_enabled_extensions list."
   type = object({
     display_name             = optional(string)
     description              = optional(string)
@@ -134,8 +144,9 @@ variable "configuration" {
 }
 
 variable "apply_config" {
-  type    = string
-  default = null
+  description = "RELOAD or RESTART on a configuration change or resize. Null uses the provider default of RELOAD."
+  type        = string
+  default     = null
   validation {
     condition     = var.apply_config == null ? true : contains(["RESTART", "RELOAD"], var.apply_config)
     error_message = "Choose RESTART or RELOAD."
@@ -143,6 +154,7 @@ variable "apply_config" {
 }
 
 variable "backup_policy" {
+  description = "Use kind DAILY, WEEKLY (days_of_the_week) or MONTHLY (days_of_the_month) with backup_start (HH:MM UTC) and optional retention_days (1–35), or NONE alone. Default is DAILY at 02:00 UTC for 7 days."
   type = object({
     kind              = string
     backup_start      = optional(string)
@@ -175,6 +187,7 @@ variable "backup_policy" {
 }
 
 variable "pitr_policy" {
+  description = "Set enabled to control point-in-time recovery and restore_days to a window of 1–35 days. Recovery is enabled by default with a 7-day window."
   type = object({
     enabled      = bool
     restore_days = optional(number)
@@ -188,8 +201,9 @@ variable "pitr_policy" {
 }
 
 variable "maintenance_window_start" {
-  type    = string
-  default = null
+  description = "UTC weekday and time for maintenance, such as SUN 03:00. Null keeps the service default."
+  type        = string
+  default     = null
   validation {
     condition     = var.maintenance_window_start == null ? true : can(regex("(?i)^(mon|tue|wed|thu|fri|sat|sun) ([01][0-9]|2[0-3]):[0-5][0-9]$", var.maintenance_window_start))
     error_message = "Use a UTC maintenance start such as SUN 03:00."
@@ -197,11 +211,13 @@ variable "maintenance_window_start" {
 }
 
 variable "defined_tags" {
-  type    = map(string)
-  default = {}
+  description = "String map of defined tags applied to the DB system and any configuration created by this module."
+  type        = map(string)
+  default     = {}
 }
 
 variable "freeform_tags" {
-  type    = map(string)
-  default = {}
+  description = "String map of freeform tags applied to the DB system and any configuration created by this module."
+  type        = map(string)
+  default     = {}
 }
