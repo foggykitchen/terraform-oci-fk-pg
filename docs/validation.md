@@ -2,6 +2,20 @@
 
 2026-12-28 · STATIC · OpenTofu 1.11.6 on darwin_arm64. The mocked checks use no OCI profile. Both examples reached DEPLOYED and RUNTIME on 2026-12-29. Terraform CLI was not tested.
 
+## HA and DR verification · 2026-12-29
+
+**STATIC** · OpenTofu 1.11.6. Formatting, isolated initialization without a backend, validation and mocked tests passed with oracle/oci 9.12.1 and 9.16.0. Each version passed 43 root tests and 3, 3, 2 and 2 tests for examples 01 through 04 respectively.
+
+For both a clean v0.1.1 archive and this branch, run `tofu test -verbose -json` with 9.12.1 in the three existing roots. Filter test_plan events from oci9.tftest.hcl. Key by run name and compare arrays containing planned_values.root_module, resource_changes and output_changes restricted to the baseline keys. Direct equality passed. SHA-256 prefixes use compact sorted-key JSON. New outputs, configuration metadata and timestamps are outside this comparison.
+
+| Root | Plans | v0.1.1 | HA/DR |
+|---|---:|---|---|
+| Module | 21 | 129c84839f1f6d72 | 129c84839f1f6d72 |
+| 01 | 3 | 862ce37f576b10c9 | 862ce37f576b10c9 |
+| 02 | 3 | 6d8fda511f0148fa | 6d8fda511f0148fa |
+
+[Example 03](../examples/03_same_region_ha_replicas/) and [example 04](../examples/04_cross_region_warm_standby/) are pending owner GO for each live step. Record actual regions privately, publish sanitized labels, timestamps, versions, elapsed times, errors, PITR window, second plan exit codes, SQL evidence, recovery measures and retained backup expiry. Update [landing-zone readiness](design/ha-dr-v0.2.0.md#landing-zone-readiness) after validation.
+
 ## Verification results
 
 | Item | Answer | Source | Status |

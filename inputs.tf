@@ -221,3 +221,55 @@ variable "freeform_tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "instance_count" {
+  description = "Total nodes at creation, including the primary, from 1 to 8. Defaults to 1. In-place node changes require separate patch operations."
+  type        = number
+  default     = 1
+  nullable    = false
+  validation {
+    condition     = contains(range(1, 9), var.instance_count)
+    error_message = "Choose a whole number of nodes from 1 to 8."
+  }
+}
+
+variable "instances_details" {
+  description = "Optional per-node display_name, description and private_ip. Supply one entry per node or leave empty. Changing this list replaces the DB system."
+  type = list(object({
+    display_name = optional(string)
+    description  = optional(string)
+    private_ip   = optional(string)
+  }))
+  default  = []
+  nullable = false
+}
+
+variable "reader_endpoint_enabled" {
+  description = "Enable the reader endpoint. With only one node it routes to the writer. Defaults to false."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "replica_of" {
+  description = "Create a warm standby from primary_db_system_id. Use only on a new DB system. Changing a live relationship can overwrite data."
+  type        = object({ primary_db_system_id = string })
+  default     = null
+  validation {
+    condition     = var.replica_of == null ? true : can(regex("^ocid1[.]postgresqldbsystem[.][a-z0-9]+[.][^.]*[.][^[:space:]]+$", var.replica_of.primary_db_system_id))
+    error_message = "Supply the source PostgreSQL DB system OCID."
+  }
+}
+
+variable "replication" {
+  description = "Primary RPO policy. Set rpo_enforced and optionally rpo_seconds (300–10800, default 300). Enforcement can suspend writes when replication lags."
+  type = object({
+    rpo_enforced = bool
+    rpo_seconds  = optional(number, 300)
+  })
+  default = null
+  validation {
+    condition     = var.replication == null ? true : (var.replication.rpo_enforced != null && var.replication.rpo_seconds >= 300 && var.replication.rpo_seconds <= 10800 && floor(var.replication.rpo_seconds) == var.replication.rpo_seconds)
+    error_message = "Specify rpo_enforced and a whole number of seconds from 300 through 10800."
+  }
+}

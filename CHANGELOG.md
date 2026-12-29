@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.0 — Unreleased
+
+- Added multi-node plans, optional per-node details, reader routing and instance identity outputs.
+- Added warm standby creation, primary RPO settings and role and replication outputs. Role changes remain manual.
+- Added private [HA](examples/03_same_region_ha_replicas/) and [warm standby](examples/04_cross_region_warm_standby/) labs with diagrams, SQL probes, recovery runbooks and cleanup inventories.
+- Extended the OCI compatibility workflow to both examples. [Static checks](docs/validation.md) only. Deployment, SQL, failover, DR and deletion remain pending owner GO.
+
 ## v0.1.1 — 2026-12-29
 
 - Documented all 21 root inputs and 10 outputs, including defaults, units and replacement behavior.

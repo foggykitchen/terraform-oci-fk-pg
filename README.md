@@ -28,8 +28,10 @@ terraform-oci-fk-pg/
 ├── locals.tf
 ├── examples/
 │   ├── 01_private_postgresql_vault_secret/
-│   └── 02_configuration_and_pgvector/
-├── tests/oci9.tftest.hcl
+│   ├── 02_configuration_and_pgvector/
+│   ├── 03_same_region_ha_replicas/
+│   └── 04_cross_region_warm_standby/
+├── tests/  (oci9.tftest.hcl and ha_dr.tftest.hcl)
 ├── scripts/oci9_check.py
 └── docs/validation.md
 ```
@@ -40,7 +42,7 @@ OpenTofu or Terraform >= 1.11.0 and `oracle/oci >= 9.12.1, < 10.0.0`. Configure 
 
 ## 🚀 Usage
 
-Pin the module to [v0.1.1](https://github.com/foggykitchen/terraform-oci-fk-pg/releases/tag/v0.1.1) and reference an existing versioned Vault secret. The examples in this repository use a relative source so you can test the checked-out code.
+For the existing single-node interface, pin the module to [v0.1.1](https://github.com/foggykitchen/terraform-oci-fk-pg/releases/tag/v0.1.1) and reference an existing versioned Vault secret. The examples in this repository use a relative source so you can test the checked-out code.
 
 ```hcl
 module "pg" {
@@ -60,7 +62,18 @@ module "pg" {
 
 ## 🧩 Examples
 
-See [private access and Vault](examples/01_private_postgresql_vault_secret/) and [configuration and pgvector](examples/02_configuration_and_pgvector/). The [training guide](examples/README.md) compares their goals. Both examples build their own network and use this checkout. External modules use exact tags.
+See [private access and Vault](examples/01_private_postgresql_vault_secret/) and [configuration and pgvector](examples/02_configuration_and_pgvector/). The [training guide](examples/README.md) compares their goals. All four examples build their own network and use this checkout. External modules use exact tags.
+
+## HA and DR
+
+These additions are **STATIC** on the v0.2.0 development branch. Use the local examples until the tag is published. Each module instance manages one regional DB system. The caller supplies its provider.
+
+- [03 · Same-region HA](examples/03_same_region_ha_replicas/) uses three nodes and regional storage. OCI can promote a reader automatically. The reader endpoint on a single node routes to the writer. Enforce read-only privileges independently.
+- [04 · Cross-region warm standby](examples/04_cross_region_warm_standby/) creates two systems with separate configurations and caller-selected providers. Set `replication` on the prospective primary, sized at least 2 OCPUs and 32 GB. A module cannot validate a remote system given only its ID. Enforcement can suspend writes if lag exceeds the objective.
+
+Use `replica_of` only at creation. Pass the original username without a password or secret, set `backup_policy = { kind = "NONE" }` and `pitr_policy = { enabled = false }`, and omit the maintenance window. These inputs acknowledge omission of the entire management block. They do not prove that the service disables all backups. The standby inherits users. Its regional configuration must support the primary's extensions.
+
+Failover, switchover, promotion and rejoining are manual operations. **Freeze applies during role changes.** Editing or restoring a source link can cause the provider to convert an existing standalone system and overwrite data. Check roles, replication and the [design findings](docs/design/ha-dr-v0.2.0.md) before resuming automation.
 
 ## 📥 Inputs
 
@@ -78,6 +91,11 @@ See [private access and Vault](examples/01_private_postgresql_vault_secret/) and
 | `shape` | PostgreSQL.VM.Standard.E5.Flex | Verify regional availability |
 | `instance_ocpu_count` | 1 | Whole OCPUs, minimum 1 |
 | `instance_memory_size_in_gbs` | 16 | Flex requires whole GB, at least 16 total and 1–64 per OCPU |
+| `instance_count` | 1 | Total nodes at creation, 1–8 |
+| `instances_details` | [] | Empty or one object per node with optional display_name, description and private_ip |
+| `reader_endpoint_enabled` | false | Enable the reader endpoint |
+| `replica_of` | null | Warm standby creation source with primary_db_system_id |
+| `replication` | null | Primary rpo_enforced and optional rpo_seconds, 300–10800, default 300 |
 | `storage` | {} | Regional by default, optional AD and numeric IOPS |
 | `config_id` | null | Existing compatible configuration OCID |
 | `configuration` | null | Optional managed configuration |
@@ -91,7 +109,7 @@ See [inputs.tf](inputs.tf) for object types. A shape ending in a numeric OCPU an
 
 ## Credential modes
 
-Choose exactly one mode. Vault mode passes `password_secret_id` and a positive numeric string `password_secret_version` together. The module never fetches secret contents. Change the version explicitly after rotation. See [Oracle IAM policies](https://docs.oracle.com/en-us/iaas/Content/postgresql/policies.htm) and the [example grant](examples/01_private_postgresql_vault_secret/).
+For a new standalone system, choose exactly one mode. For a warm standby follow the HA and DR instructions above. Vault mode passes `password_secret_id` and a positive numeric string `password_secret_version` together. The module never fetches secret contents. Change the version explicitly after rotation. See [Oracle IAM policies](https://docs.oracle.com/en-us/iaas/Content/postgresql/policies.htm) and the [example grant](examples/01_private_postgresql_vault_secret/).
 
 For PLAIN_TEXT, supply only `username` in the object and set `admin_password` through a protected channel. **Plaintext persists in state and may appear in saved plans.** Encrypt and restrict access to both. Never commit credentials or local runtime artifacts.
 
@@ -99,7 +117,7 @@ Use a simple ASCII role name, 1–63 letters, digits or underscores, starting wi
 
 ## Configuration and extensions
 
-Omit both configuration inputs for service defaults. Use either `config_id` or `configuration`. The latter accepts optional `display_name`, `description`, string-map `overrides` and list `admin_enabled_extensions`. The managed configuration matches the version, shape, Flex flag, OCPUs and memory. Include at least one override or extension because the provider requires override items.
+Omit both configuration inputs for service defaults. Use either `config_id` or `configuration`. The latter accepts optional `display_name`, `description`, string-map `overrides` and list `admin_enabled_extensions`. The managed configuration uses the VM shape name. Flex configurations use zero size fields while the DB system retains its requested capacity. Include at least one override or extension because the provider requires override items.
 
 The list becomes a single comma-joined `oci.admin_enabled_extensions` value. Avoid setting the same key in overrides. OCI accepted `vector,pg_stat_statements` in example 02. Use `vector` for pgvector. Check the [verification table](docs/validation.md) before deployment. An operator must still install each extension in each target database. Review existing preload libraries before changing them.
 
@@ -124,9 +142,13 @@ Review the plan and prepare recovery before any replacement. This module does no
 | `storage.is_regionally_durable` or `storage.availability_domain` | Replaces DB system |
 | `admin_credentials.username` | Replaces DB system |
 | `db_version` | Replaces DB system because in-place major upgrades are disabled |
+| `instances_details` including per-node addresses | Replaces the DB system |
+| `instance_count` alone | No ForceNew flag. Provider needs matching patch operations for scaling, which this module does not expose |
+| Reader flag or primary replication policy | Provider update path. Check for interruption and effective policy |
+| `replica_of` or source drift | No safe declarative role transition. Stop and reconcile manually before apply |
 | Override items or configuration sizing | [Configuration replacement](https://github.com/oracle/terraform-provider-oci/blob/v9.12.1/internal/service/psql/psql_configuration_resource.go), created before the old one is removed |
 
-The provider has update paths for credentials, NSGs, sizing, IOPS, policies and configuration association. Changes may interrupt service. It sends `apply_config` on configuration changes or resize, defaulting to RELOAD. Changing that flag alone does not request a restart. Instance count is fixed at 1.
+The provider has update paths for credentials, NSGs, sizing, IOPS, policies and configuration association. Changes may interrupt service. It sends `apply_config` on configuration changes or resize, defaulting to RELOAD. Changing that flag alone does not request a restart. The default is one node.
 
 ## 📤 Outputs
 
@@ -137,7 +159,12 @@ The provider has update paths for credentials, NSGs, sizing, IOPS, policies and 
 | `configuration_id` | Managed or passed ID, null for service defaults |
 | `primary_endpoint` | Object with fqdn, ip_address and numeric port |
 | `ca_certificate` | Service CA from connection details |
-| `instance_ids` | List of instance IDs |
+| `instance_ids` | All local node OCIDs |
+| `system_role` | OCI role of the system, independent of local node roles |
+| `reader_endpoint` | fqdn, ip_address and port when enabled, otherwise null |
+| `primary_instance_id` | Local primary node OCID, including on a read-only system |
+| `replica_instance_ids` | Other local nodes, excluding remote standby systems |
+| `replication_status` | Reported rpo_enforced and rpo_seconds or null. Use Monitoring for measured lag |
 | `connection_hint` | Password-free PostgreSQL URI for the postgres database with verify-full |
 
 ## ✅ Validation and Costs
@@ -148,10 +175,10 @@ The provider has update paths for credentials, NSGs, sizing, IOPS, policies and 
 
 ## Not in this release
 
-- Read replicas, reader endpoint and autoscaling
+- Day-two node patch operations, automatic scaling and Terraform-driven role changes
 - Restore from backup, PITR restore, clones or other source options
 - Manual backups and cross-region backup copy
-- Customer-managed keys (service applicability UNVERIFIED), Kerberos, ODSP insights, replication configuration and automated major upgrades
+- Customer-managed keys (service applicability UNVERIFIED), Kerberos, ODSP insights, cross-region backup automation and automated major upgrades
 - VCN, subnet, NSG or IAM creation in the root module
 - SQL execution, extension installation or PostgreSQL provider
 
