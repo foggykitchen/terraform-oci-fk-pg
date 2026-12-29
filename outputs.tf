@@ -1,10 +1,10 @@
-output "db_system_id" { value = oci_psql_db_system.this.id }
+output "db_system_id" { value = local.db_system_id }
 output "display_name" { value = oci_psql_db_system.this.display_name }
 output "db_version" { value = oci_psql_db_system.this.db_version }
 output "state" { value = oci_psql_db_system.this.state }
 output "admin_username" { value = var.admin_credentials.username }
 output "configuration_id" { value = local.configuration_id }
 output "instance_ids" { value = tolist(oci_psql_db_system.this.instances[*].id) }
-output "primary_endpoint" { value = module.connection.primary_endpoint }
-output "ca_certificate" { value = module.connection.ca_certificate }
-output "connection_hint" { value = module.connection.connection_hint }
+output "primary_endpoint" { value = local.endpoint }
+output "ca_certificate" { value = data.oci_psql_db_system_connection_detail.this.ca_certificate }
+output "connection_hint" { value = local.connection_hint }

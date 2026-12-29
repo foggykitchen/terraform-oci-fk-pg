@@ -1,6 +1,6 @@
 # v0.1.0 verification record
 
-2026-12-28 · STATIC · OpenTofu 1.11.6 on darwin_arm64. No OCI profile calls, secret reads, deployment or SQL. No DEPLOYED or RUNTIME evidence. Terraform CLI was not tested.
+2026-12-28 · STATIC · OpenTofu 1.11.6 on darwin_arm64. The mocked checks use no OCI profile. Example 01 reached DEPLOYED and RUNTIME on 2026-12-29. Terraform CLI was not tested.
 
 ## Verification results
 
@@ -27,9 +27,9 @@ FoggyKitchen MCP returned the OCI database skill v0.1.7. Catalog tags checked on
 | v0.2.1 | basedb |
 | v2.0.1 | heatwave |
 
-The example roots use local relative sources for this unpublished module and a shared network. The external sources pin the catalog tags. Existing compartment and secret inputs avoid creating IAM compartments or handling secret contents. [Vault v0.3.0](https://github.com/foggykitchen/terraform-oci-fk-vault/blob/v0.3.0/main.tf) creates a vault unconditionally. BaseDB example 01 uses a public jump VM, so these examples follow the private approach in [BaseDB 04](https://github.com/foggykitchen/terraform-oci-fk-basedb/tree/v0.2.1/examples/04_single_primary_with_cmk) with a dedicated Bastion subnet. No timeouts input in either template.
+Each example defines its own network, NSGs, Bastion, client and optional policy. Only the unpublished PostgreSQL module uses a relative source pointing to the repository root. The external sources pin the catalog tags. Existing compartment and secret inputs avoid creating IAM compartments or handling secret contents. [Vault v0.3.0](https://github.com/foggykitchen/terraform-oci-fk-vault/blob/v0.3.0/main.tf) creates a vault unconditionally. BaseDB example 01 uses a public jump VM, so these examples follow the private approach in [BaseDB 04](https://github.com/foggykitchen/terraform-oci-fk-basedb/tree/v0.2.1/examples/04_single_primary_with_cmk). Example 01 places the Bastion endpoint in the client subnet. Example 02 uses a dedicated Bastion subnet. No timeouts input in either template.
 
-No public input or output was renamed. The connection data source lives in a child module to test the lookup separately with a known ID. The default root test also checks all forwarded outputs. The provider requires override items, so avoid an empty configuration. Flex shape and size combinations, default configuration compatibility and empty overrides require service verification. Retention with NONE is rejected. PITR without an explicit enabled window defaults to seven days. The provider marks password_type sensitive, so tests compare it without displaying credentials.
+No public input or output was renamed. The root module reads the primary endpoint and CA directly. The connection test checks the TLS URI with a different administrator. The provider requires override items, so avoid an empty configuration. Flex shape and size combinations, default configuration compatibility and empty overrides require service verification. Retention with NONE is rejected. PITR without an explicit enabled window defaults to seven days. The provider marks password_type sensitive, so tests compare it without displaying credentials.
 
 ## Reproduce local checks
 
@@ -49,10 +49,22 @@ done
 | Root | Direct 9.16.0 | Isolated 9.12.1 |
 |---|---|---|
 | Module | 21 passed, 0 failed | 21 passed, 0 failed |
-| Example 01 | 1 passed, 0 failed | 1 passed, 0 failed |
+| Example 01 (TLS 4.4.2) | 3 passed, 0 failed | 3 passed, 0 failed |
 | Example 02 | 1 passed, 0 failed | 1 passed, 0 failed |
 
-Formatting, initialization and validation succeeded at both versions. All tests are mocked plans. Early fixture failures involved incomplete nested mock objects, a deferred connection lookup and a generated subnet ID. The final tests supply typed fixtures and explicit mock connection data. GitHub Actions awaits a PR.
+Formatting, initialization and validation succeeded at both versions. All tests are mocked plans. Early fixture failures involved incomplete nested mock objects, a deferred connection lookup and a generated subnet ID. The final tests supply typed fixtures and explicit mock connection data. GitHub Actions runs the OCI 9.12.1 checks on pushes and pull requests.
+
+## Example 01 — live plan and deployment
+
+On 2026-12-28, OpenTofu 1.11.6 with OCI 9.16.0 and TLS 4.4.2 successfully planned the private stack in eu-frankfurt-1. The target provider discovered the IAM home region through region subscriptions. A dedicated versioned secret was provisioned separately in an existing Vault. Only its metadata was read. The secret remains outside the example lifecycle.
+
+The plan reported 18 additions, no changes and no removals. The optional IAM grant was disabled. The plan does not establish that the database can use the secret during creation. No plan file was saved.
+
+On 2026-12-29 the initial plan failed before provisioning due to unavailable IPv4 connectivity. After connectivity returned, a fresh plan confirmed the same 18 additions. Applying it with the same tool versions succeeded in approximately 6 min 29 s, excluding the plan. The provider reported ACTIVE for PostgreSQL 16 and returned the endpoint and CA. See the [example timing table](../examples/01_private_postgresql_vault_secret/README.md) for individual durations and cleanup status.
+
+**RUNTIME on 2026-12-29.** A temporary OCI Bastion port forwarding session provided SSH access to the private Oracle Linux 9.8 client. The psql 13.23 client connected to PostgreSQL 16.15 with verify-full. The current backend reported TLS 1.3 and TLS_AES_256_GCM_SHA384. See the [sanitized transcript](../examples/01_private_postgresql_vault_secret/README.md#runtime-verification--2026-12-29). A post-deployment drift check and recovery window verification were not performed.
+
+**Cleanup on 2026-12-29.** The temporary Bastion session was terminated separately. OpenTofu destroyed 18 managed resources in 6 min 00 s, including 5 min 39 s for PostgreSQL. The final state was empty. OCI retained two ACTIVE PITR backups with seven-day retention. Their expiry and final charges have not been verified. See the [cleanup inventory](../examples/01_private_postgresql_vault_secret/README.md#cleanup-results--2026-12-29).
 
 ## Cost estimate for example 02
 

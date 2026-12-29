@@ -23,8 +23,8 @@ scratch.mkdir(exist_ok=True)
 with tempfile.TemporaryDirectory(prefix="oci9-plan-", dir=scratch) as temp:
     work = Path(temp) / repo.name
     shutil.copytree(repo, work, ignore=shutil.ignore_patterns(
-        ".git", ".terraform", ".terraform.lock.hcl", "*.tfvars", "*.tfvars.json",
-        "*.tfstate*", "*.tfplan", "*.plan", "*.key", "*.pem", "*.log"
+        ".git", ".local", ".terraform", ".terraform.lock.hcl", "*.tfvars", "*.tfvars.json",
+        "*.tfstate*", "*.tfplan", "*.plan", "*.key", "*.pem", "client-ssh.*", "*.log"
     ))
     root = work / relative
     (root / "ci_override.tf").write_text('''terraform {

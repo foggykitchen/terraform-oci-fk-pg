@@ -2,10 +2,22 @@ variable "region" {
   type    = string
   default = "eu-frankfurt-1"
 }
-variable "home_region" { type = string }
+variable "home_region" {
+  description = "Optional IAM home region override. By default discover it from region subscriptions."
+  type        = string
+  default     = null
+}
 variable "tenancy_ocid" { type = string }
 variable "compartment_id" { type = string }
-variable "ssh_public_key" { type = string }
+variable "ssh_public_key" {
+  description = "Optional OpenSSH public key. Omit to generate a lab key pair stored in state."
+  type        = string
+  default     = null
+  validation {
+    condition     = var.ssh_public_key == null ? true : trimspace(var.ssh_public_key) != ""
+    error_message = "Provide a nonblank SSH public key or omit ssh_public_key."
+  }
+}
 variable "admin_cidr" {
   type = string
   validation {
