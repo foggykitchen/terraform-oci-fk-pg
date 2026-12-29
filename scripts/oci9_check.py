@@ -3,6 +3,7 @@ import argparse
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
 repo = Path(__file__).resolve().parents[1]
@@ -16,6 +17,9 @@ def run(directory, *args):
     print("+ tofu", *args, flush=True)
     subprocess.run(["tofu", *args], cwd=directory, check=True)
 
+
+if relative == Path("."):
+    subprocess.run([sys.executable, str(repo / "scripts/check_descriptions.py")], check=True)
 
 run(repo / relative, "fmt", "-check", "-recursive")
 scratch = repo / ".terraform"

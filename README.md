@@ -40,11 +40,11 @@ OpenTofu or Terraform >= 1.11.0 and `oracle/oci >= 9.12.1, < 10.0.0`. Configure 
 
 ## 🚀 Usage
 
-Pin the module to [v0.1.0](https://github.com/foggykitchen/terraform-oci-fk-pg/releases/tag/v0.1.0) and reference an existing versioned Vault secret. The examples in this repository use a relative source so you can test the checked-out code.
+Pin the module to [v0.1.1](https://github.com/foggykitchen/terraform-oci-fk-pg/releases/tag/v0.1.1) and reference an existing versioned Vault secret. The examples in this repository use a relative source so you can test the checked-out code.
 
 ```hcl
 module "pg" {
-  source         = "git::https://github.com/foggykitchen/terraform-oci-fk-pg.git?ref=v0.1.0"
+  source         = "git::https://github.com/foggykitchen/terraform-oci-fk-pg.git?ref=v0.1.1"
   compartment_id = var.compartment_id
   subnet_id      = var.subnet_id
   nsg_ids        = var.database_nsg_ids
