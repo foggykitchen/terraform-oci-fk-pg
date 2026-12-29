@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.1.0 — Unreleased
+## [v0.1.0](https://github.com/foggykitchen/terraform-oci-fk-pg/releases/tag/v0.1.0) — 2026-12-29
 
 - Added one private OCI Database with PostgreSQL system, versioned Vault or sensitive plaintext credentials, storage controls, maintenance, automatic backups and PITR.
 - Added optional matching configuration, admin extensions, TLS connection outputs and two private Bastion examples with a manual pgvector test.
