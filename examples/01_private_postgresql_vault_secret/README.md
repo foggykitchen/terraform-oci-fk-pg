@@ -180,83 +180,59 @@ Run the commands shown in the transcript. Always use the database FQDN for certi
 
 These screenshots document the 2026-12-29 deployment. Resource identifiers, individual IP addresses, hostnames and account details are masked. The subnet ranges match the example configuration.
 
-### Network and access controls · 01–05
-
-**01 · Private regional subnets**
-
-The client and database subnets are both private. The Bastion endpoint shares the client subnet.
+### Network and access controls
 
 ![Private regional subnets](images/oci_postgresql_private_access_oci_console1.jpg)
 
-**02 · Private route table**
-
-The default route uses the NAT Gateway. Traffic to Oracle services in Frankfurt uses the Service Gateway.
+*Figure 2. Private regional subnets. The client and database subnets are both private. The Bastion endpoint shares the client subnet.*
 
 ![Private route table](images/oci_postgresql_private_access_oci_console2.jpg)
 
-**03 · Database NSG ingress**
-
-The stateful rule accepts TCP 5432 from the client NSG.
+*Figure 3. Private route table. The default route uses the NAT Gateway. Traffic to Oracle services in Frankfurt uses the Service Gateway.*
 
 ![Database NSG ingress](images/oci_postgresql_private_access_oci_console3.jpg)
 
-**04 · Bastion endpoint**
-
-The active Bastion targets the client subnet and allows a maximum session duration of three hours.
+*Figure 4. Database NSG ingress. The stateful rule accepts TCP 5432 from the client NSG.*
 
 ![Bastion endpoint](images/oci_postgresql_private_access_oci_console4.jpg)
 
-**05 · Private client**
-
-The running E4 Flex instance has one OCPU, 8 GB of memory and no public IP.
+*Figure 5. Bastion endpoint. The active Bastion targets the client subnet and allows a maximum session duration of three hours.*
 
 ![Private client](images/oci_postgresql_private_access_oci_console5.jpg)
 
-### Credentials and database · 06–09
+*Figure 6. Private client. The running E4 Flex instance has one OCPU, 8 GB of memory and no public IP.*
 
-**06 · Vault secret versions**
-
-Version 1 was current during the test. The secret was managed separately from the example.
+### Credentials and database
 
 ![Vault secret versions](images/oci_postgresql_private_access_oci_console6.jpg)
 
-**07 · PostgreSQL DB system**
-
-The single-node system ran PostgreSQL 16.15 on E5 Flex with one OCPU, 16 GB of memory and the 75K IOPS tier.
+*Figure 7. Vault secret versions. Version 1 was current during the test. The secret was managed separately from the example.*
 
 ![PostgreSQL DB system](images/oci_postgresql_private_access_oci_console7.jpg)
 
-**08 · Connection details**
-
-Use the primary endpoint FQDN and the downloadable CA certificate for hostname verification. The reader endpoint is disabled.
+*Figure 8. PostgreSQL DB system. The single-node system ran PostgreSQL 16.15 on E5 Flex with one OCPU, 16 GB of memory and the 75K IOPS tier.*
 
 ![Connection details](images/oci_postgresql_private_access_oci_console8.jpg)
 
-**09 · Database system nodes**
-
-The only node was active and served as the primary.
+*Figure 9. Connection details. Use the primary endpoint FQDN and the downloadable CA certificate for hostname verification. The reader endpoint is disabled.*
 
 ![Database system nodes](images/oci_postgresql_private_access_oci_console9.jpg)
 
-### Recovery settings and runtime access · 10–12
+*Figure 10. Database system nodes. The only node was active and served as the primary.*
 
-**10 · Automatic backup**
-
-OCI listed an active 1 GB automatic backup. This confirms backup creation only.
+### Recovery settings and runtime access
 
 ![Automatic backup](images/oci_postgresql_private_access_oci_console10.jpg)
 
-**11 · Management policy**
-
-Daily backups and point-in-time recovery each had seven days of retention. The maintenance window started on Wednesday at 10:00 UTC.
+*Figure 11. Automatic backup. OCI listed an active 1 GB automatic backup. This confirms backup creation only.*
 
 ![Management policy](images/oci_postgresql_private_access_oci_console11.jpg)
 
-**12 · Bastion session**
-
-The one-hour port forwarding session targeted TCP 22 on the private client. The client opened the database connection on TCP 5432.
+*Figure 12. Management policy. Daily backups and point-in-time recovery each had seven days of retention. The maintenance window started on Wednesday at 10:00 UTC.*
 
 ![Bastion session](images/oci_postgresql_private_access_oci_console12.jpg)
+
+*Figure 13. Bastion session. The one-hour port forwarding session targeted TCP 22 on the private client. The client opened the database connection on TCP 5432.*
 
 ## 🔄 ForceNew
 
