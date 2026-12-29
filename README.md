@@ -101,7 +101,7 @@ Use a simple ASCII role name, 1–63 letters, digits or underscores, starting wi
 
 Omit both configuration inputs for service defaults. Use either `config_id` or `configuration`. The latter accepts optional `display_name`, `description`, string-map `overrides` and list `admin_enabled_extensions`. The managed configuration matches the version, shape, Flex flag, OCPUs and memory. Include at least one override or extension because the provider requires override items.
 
-The list becomes a single comma-joined `oci.admin_enabled_extensions` value. Avoid setting the same key in overrides. Exact API quoting and live identifier acceptance are UNVERIFIED. Check the [verification table](docs/validation.md) before deployment. An operator must still install each extension in each target database. Review existing preload libraries before changing them.
+The list becomes a single comma-joined `oci.admin_enabled_extensions` value. Avoid setting the same key in overrides. OCI accepted `vector,pg_stat_statements` in example 02. Use `vector` for pgvector. Check the [verification table](docs/validation.md) before deployment. An operator must still install each extension in each target database. Review existing preload libraries before changing them.
 
 ## Backups, PITR and maintenance
 
@@ -142,7 +142,9 @@ The provider has update paths for credentials, NSGs, sizing, IOPS, policies and 
 
 ## ✅ Validation and Costs
 
-**DEPLOYED** for [example 01](examples/01_private_postgresql_vault_secret/README.md) in Frankfurt on 2026-12-29. OpenTofu created 18 resources in about 6 min 29 s. **RUNTIME** checks confirmed PostgreSQL 16.15 over TLS 1.3 with hostname verification from the private client through OCI Bastion. Cleanup removed all 18 managed resources in 6 minutes. OCI retained two PITR backups with seven-day retention. **STATIC** for example 02 and its managed configuration. See [verification, costs and live checklist](docs/validation.md). [OCI pricing](https://www.oracle.com/cloud/price-list/) includes service fees, compute, storage, performance units and backups. Retained backups may continue to cost money after deletion. Validate the estimate with the owner before any live work.
+**DEPLOYED** for [example 01](examples/01_private_postgresql_vault_secret/README.md) in Frankfurt on 2026-12-29. OpenTofu created 18 resources in about 6 min 29 s. **RUNTIME** checks confirmed PostgreSQL 16.15 over TLS 1.3 with hostname verification from the private client through OCI Bastion. Cleanup removed all 18 managed resources in 6 minutes. OCI retained two PITR backups with seven-day retention.
+
+**RUNTIME** for [example 02](examples/02_configuration_and_pgvector/README.md#sql-verification-through-oci-bastion--2026-12-29) in Frankfurt on 2026-12-29. Both pgvector 0.8.0 smoke tests returned identical cosine distances over TLS 1.3. The second run inserted zero rows. See [verification, costs and live checklist](docs/validation.md). [OCI pricing](https://www.oracle.com/cloud/price-list/) includes service fees, compute, storage, performance units and backups. Retained backups may continue to cost money after deletion. Validate the estimate with the owner before any live work.
 
 ## Not in this release
 

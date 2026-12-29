@@ -4,6 +4,8 @@
 
 - Added one private OCI Database with PostgreSQL system, versioned Vault or sensitive plaintext credentials, storage controls, maintenance, automatic backups and PITR.
 - Added optional matching configuration, admin extensions, TLS connection outputs and two private Bastion examples with a manual pgvector test.
-- Example 01 generates an RSA-4096 SSH key with hashicorp/tls by default and accepts an existing public key. Generated private keys persist in state.
+- Both examples generate an RSA-4096 SSH key with hashicorp/tls by default and accept an existing public key. Generated private keys persist in state.
 - STATIC on 2026-12-28 with OpenTofu 1.11.6 and oracle/oci 9.12.1 and 9.16.0. Each passed formatting, initialization, validation and 25 mocked plans. GitHub Actions runs the OCI 9.12.1 checks on pushes and pull requests.
 - DEPLOYED example 01 on 2026-12-29 in eu-frankfurt-1 with a separately provisioned Vault secret. OpenTofu created 18 resources in about 6 min 29 s. PostgreSQL 16 reached ACTIVE. RUNTIME checks passed through Bastion with psql and TLS verify-full. Destroy removed all 18 managed resources in 6 min 00 s. Two PITR backups remained active with seven-day retention. See [verification and open items](docs/validation.md).
+- Fixed Flex configuration creation by using the VM shape name and zero configuration sizes. The DB system retains its PostgreSQL shape and requested capacity.
+- Verified example 02 in Frankfurt on 2026-12-29. PostgreSQL 16.15 accepted `vector,pg_stat_statements`. Two SQL runs through Bastion confirmed pgvector 0.8.0, a valid HNSW index and reproducible cosine distances. OpenTofu destroyed all 20 managed resources in 3m 48s. See the [screenshots and terminal results](examples/02_configuration_and_pgvector/README.md).

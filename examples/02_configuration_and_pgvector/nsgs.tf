@@ -1,5 +1,6 @@
 module "client_nsg" {
   source           = "git::https://github.com/foggykitchen/terraform-oci-fk-nsg.git?ref=v0.2.0"
+  providers        = { oci = oci.target }
   name             = "${local.name}-client"
   compartment_ocid = var.compartment_id
   vcn_id           = module.network.vcn_id
@@ -12,6 +13,7 @@ module "client_nsg" {
 
 module "database_nsg" {
   source           = "git::https://github.com/foggykitchen/terraform-oci-fk-nsg.git?ref=v0.2.0"
+  providers        = { oci = oci.target }
   name             = "${local.name}-database"
   compartment_ocid = var.compartment_id
   vcn_id           = module.network.vcn_id

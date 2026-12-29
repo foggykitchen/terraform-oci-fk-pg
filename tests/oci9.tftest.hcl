@@ -90,14 +90,20 @@ run "plaintext" {
 run "managed" {
   command = plan
   variables {
-    configuration = { admin_enabled_extensions = ["pgvector", "hstore"], overrides = { work_mem = "4096" } }
+    configuration = { admin_enabled_extensions = ["vector", "hstore"], overrides = { work_mem = "4096" } }
   }
   assert {
     condition = (
       length(oci_psql_configuration.this) == 1 &&
+      oci_psql_configuration.this[0].shape == "VM.Standard.E5.Flex" &&
+      oci_psql_configuration.this[0].instance_ocpu_count == 0 &&
+      oci_psql_configuration.this[0].instance_memory_size_in_gbs == 0 &&
+      oci_psql_db_system.this.shape == "PostgreSQL.VM.Standard.E5.Flex" &&
+      oci_psql_db_system.this.instance_ocpu_count == 1 &&
+      oci_psql_db_system.this.instance_memory_size_in_gbs == 16 &&
       oci_psql_db_system.this.config_id == oci_psql_configuration.this[0].id &&
       output.configuration_id == "ocid1.postgresqlconfiguration.oc1..example" &&
-      anytrue([for item in oci_psql_configuration.this[0].db_configuration_overrides[0].items : item.config_key == "oci.admin_enabled_extensions" && item.overriden_config_value == "pgvector,hstore"])
+      anytrue([for item in oci_psql_configuration.this[0].db_configuration_overrides[0].items : item.config_key == "oci.admin_enabled_extensions" && item.overriden_config_value == "vector,hstore"])
     )
     error_message = "Expected the DB to use the generated configuration with comma-separated extensions."
   }
@@ -196,7 +202,7 @@ run "bad_window" {
 run "duplicate" {
   command = plan
   variables {
-    configuration = { overrides = { "oci.admin_enabled_extensions" = "hstore" }, admin_enabled_extensions = ["pgvector"] }
+    configuration = { overrides = { "oci.admin_enabled_extensions" = "hstore" }, admin_enabled_extensions = ["vector"] }
   }
   expect_failures = [var.configuration]
 }

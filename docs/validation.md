@@ -1,6 +1,6 @@
 # v0.1.0 verification record
 
-2026-12-28 · STATIC · OpenTofu 1.11.6 on darwin_arm64. The mocked checks use no OCI profile. Example 01 reached DEPLOYED and RUNTIME on 2026-12-29. Terraform CLI was not tested.
+2026-12-28 · STATIC · OpenTofu 1.11.6 on darwin_arm64. The mocked checks use no OCI profile. Both examples reached DEPLOYED and RUNTIME on 2026-12-29. Terraform CLI was not tested.
 
 ## Verification results
 
@@ -11,8 +11,8 @@
 | Vault IAM | Oracle grants the provisioning group read vaults and read secret-family. Implemented as optional IAM in both examples. No separate service principal identified. | [OCI policies](https://docs.oracle.com/en-us/iaas/Content/postgresql/policies.htm) | Group documented, service grant UNVERIFIED |
 | Backup and maintenance | HH:MM and SUN 03:00 UTC. Use full weekday names like SUNDAY for weekly backups. | [Provider integration fixtures](https://github.com/oracle/terraform-provider-oci/blob/v9.12.1/internal/integrationtest/psql_db_system_test.go) | STATIC |
 | PITR alongside backups | Both policies occur together in the provider fixtures. STANDARD retains WAL and periodic backups. Storage and backups are billable. No independent PITR surcharge assumed. | [Fixtures](https://github.com/oracle/terraform-provider-oci/blob/v9.12.1/internal/integrationtest/psql_db_system_test.go), [PITR](https://docs.oracle.com/en-us/iaas/Content/postgresql/point-time-recovery.htm), [billing](https://docs.oracle.com/en-us/iaas/Content/postgresql/billing.htm) | STATIC, actual charges UNVERIFIED |
-| Extension serialization | Oracle shows a comma list in assignment syntax. The provider separates config_key from overriden_config_value (provider spelling). Send comma-joined names without embedded quotes. | [Configuration API guidance](https://docs.oracle.com/en-us/iaas/Content/postgresql/config-list-create.htm), [provider](https://github.com/oracle/terraform-provider-oci/blob/v9.12.1/website/docs/r/psql_configuration.html.markdown) | Commas documented, literal quoting UNVERIFIED |
-| pgvector and statistics | Oracle lists pgvector and pg_stat_statements for PG16, both disabled by default, and specifies preloading pg_stat_statements. SQL uses CREATE EXTENSION vector and vector_cosine_ops. | [OCI matrix](https://docs.oracle.com/en-us/iaas/Content/postgresql/extensions.htm), [pgvector](https://github.com/pgvector/pgvector) | STATIC, exact OCI override tokens and preload acceptance UNVERIFIED |
+| Extension serialization | Oracle shows a comma list in assignment syntax. The provider separates config_key from overriden_config_value (provider spelling). Send comma-joined names without embedded quotes. | [Configuration API guidance](https://docs.oracle.com/en-us/iaas/Content/postgresql/config-list-create.htm), [provider](https://github.com/oracle/terraform-provider-oci/blob/v9.12.1/website/docs/r/psql_configuration.html.markdown) | DEPLOYED with comma-separated names and no embedded quotes |
+| pgvector and statistics | Oracle lists pgvector and pg_stat_statements for PG16, both disabled by default, and specifies preloading pg_stat_statements. SQL uses CREATE EXTENSION vector and vector_cosine_ops. | [OCI matrix](https://docs.oracle.com/en-us/iaas/Content/postgresql/extensions.htm), [pgvector](https://github.com/pgvector/pgvector) | Direct preload override rejected. SQL confirmed pg_stat_statements in shared_preload_libraries. |
 | Lifecycle | DB replacement fields are listed in the [README](../README.md#forcenew-and-replacement). Version changes use custom diff. Configuration overrides replace the configuration. | [DB source](https://github.com/oracle/terraform-provider-oci/blob/v9.12.1/internal/service/psql/psql_db_system_resource.go), [configuration source](https://github.com/oracle/terraform-provider-oci/blob/v9.12.1/internal/service/psql/psql_configuration_resource.go) | STATIC |
 | Private networking | IPv6-enabled subnet creation fails for this service. The examples use IPv4 only. | [OCI creation](https://docs.oracle.com/en-us/iaas/Content/postgresql/create-db.htm) | STATIC |
 
@@ -50,7 +50,7 @@ done
 |---|---|---|
 | Module | 21 passed, 0 failed | 21 passed, 0 failed |
 | Example 01 (TLS 4.4.2) | 3 passed, 0 failed | 3 passed, 0 failed |
-| Example 02 | 1 passed, 0 failed | 1 passed, 0 failed |
+| Example 02 (TLS 4.4.2) | 3 passed, 0 failed | 3 passed, 0 failed |
 
 Formatting, initialization and validation succeeded at both versions. All tests are mocked plans. Early fixture failures involved incomplete nested mock objects, a deferred connection lookup and a generated subnet ID. The final tests supply typed fixtures and explicit mock connection data. GitHub Actions runs the OCI 9.12.1 checks on pushes and pull requests.
 
@@ -66,9 +66,19 @@ On 2026-12-29 the initial plan failed before provisioning due to unavailable IPv
 
 **Cleanup on 2026-12-29.** The temporary Bastion session was terminated separately. OpenTofu destroyed 18 managed resources in 6 min 00 s, including 5 min 39 s for PostgreSQL. The final state was empty. OCI retained two ACTIVE PITR backups with seven-day retention. Their expiry and final charges have not been verified. See the [cleanup inventory](../examples/01_private_postgresql_vault_secret/README.md#cleanup-results--2026-12-29).
 
+## Example 02 — live plan and deployment
+
+On 2026-12-29, OpenTofu 1.11.6 with OCI 9.16.0 and TLS 4.4.2 planned 20 additions, no changes and no removals in eu-frankfurt-1. The plan includes a managed configuration and a generated SSH key. No plan file was saved. The shape list included E5 Flex. The three matching PostgreSQL 16 default configurations were INACTIVE. This example creates its own configuration. The first apply stopped after 1m 13s with 18 resources created. CreateConfiguration rejected `pgvector` in `oci.admin_enabled_extensions` with HTTP 400. The example now uses `vector`. A second attempt stopped after 8s with no additional resources. CreateConfiguration requires `VM.Standard.E5.Flex`, while the DB system uses `PostgreSQL.VM.Standard.E5.Flex`. The third attempt stopped after 9s because a Flex configuration requires a null or zero OCPU count. The module now sets both configuration sizes to zero for Flex and retains the requested OCPU and memory values on the DB system. The fourth attempt stopped after 5s. OCI rejected a direct override of `shared_preload_libraries`. The example now sets only `oci.admin_enabled_extensions`.
+
+The fifth apply completed in 6m 20s, adding the configuration and DB system. The resulting state confirmed 20 managed resources, an ACTIVE database, the expected configuration assignment, both extension names, a primary endpoint and a CA certificate.
+
+**RUNTIME on 2026-12-29.** The private client ran psql 13.23 against PostgreSQL 16.15 with TLS 1.3 and hostname verification. The [SQL transcript](../examples/02_configuration_and_pgvector/README.md#sql-verification-through-oci-bastion--2026-12-29) records two committed runs. Both returned IDs 1, 2 and 3 with distances 0, 0.29289321881345254 and 1. The HNSW index was valid. The database had vector 0.8.0 installed. The pg_stat_statements library was preloaded, but the extension was absent from the database. The temporary Bastion session was terminated.
+
+**Cleanup on 2026-12-29.** OpenTofu destroyed all 20 managed resources in 3m 48s. The DB system took 3m 24s and its configuration took 3s. The final state was empty. Backup retention after deletion and final billing remain unverified.
+
 ## Cost estimate for example 02
 
-**Estimate only, USD public PAYG rates retrieved 2026-12-28** from the [Oracle price list](https://www.oracle.com/cloud/price-list/) via the [public product feed](https://apexapps.oracle.com/pls/apex/cetools/api/v1/products/?currencyCode=USD). Validate regional terms and available shapes with the owner. Assumes one DB and one client for the same number of billable hours.
+**Estimate only, USD public PAYG rates retrieved 2026-12-29** from the [Oracle price list](https://www.oracle.com/cloud/price-list/) via the [public product feed](https://apexapps.oracle.com/pls/apex/cetools/api/v1/products/?currencyCode=USD). Validate regional terms and available shapes with the owner. Assumes one DB and one client for the same number of billable hours.
 
 | Component | Calculation in USD per hour |
 |---|---|
@@ -80,7 +90,7 @@ On 2026-12-29 the initial plan failed before provisioning due to unavailable IPv
 
 Approximate subtotal **$0.205/hour or $0.20–$0.61 for 1–3 hours** using unrounded rates. Storage figures are assumptions, not configured capacities. Excludes DB performance units, WAL and backup usage or retention, transfer, existing Vault/key costs, taxes, discounts and extra provisioning or cleanup time. This is not a spending cap. [Billing](https://docs.oracle.com/en-us/iaas/Content/postgresql/billing.htm) includes DELETING through completion.
 
-## Live validation plan — pending
+## Live validation checklist
 
 Use example 02 in eu-frankfurt-1. Before **each** operation below, including each read and cleanup, state the expected incremental cost and ongoing spend, then obtain a separate owner GO. Never capture credentials, real identifiers, plans or state in the report.
 

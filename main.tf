@@ -1,14 +1,16 @@
 resource "oci_psql_configuration" "this" {
   count = var.configuration == null ? 0 : 1
 
-  compartment_id              = var.compartment_id
-  display_name                = coalesce(var.configuration.display_name, substr("${var.display_name}-config", 0, 255))
-  description                 = var.configuration.description
-  db_version                  = var.db_version
-  shape                       = var.shape
-  is_flexible                 = local.flexible
-  instance_ocpu_count         = var.instance_ocpu_count
-  instance_memory_size_in_gbs = var.instance_memory_size_in_gbs
+  compartment_id = var.compartment_id
+  display_name   = coalesce(var.configuration.display_name, substr("${var.display_name}-config", 0, 255))
+  description    = var.configuration.description
+  db_version     = var.db_version
+  # CreateConfiguration uses the VM shape name without the DB system prefix.
+  shape       = trimprefix(var.shape, "PostgreSQL.")
+  is_flexible = local.flexible
+  # A Flex configuration is reusable across DB sizes. OCI represents unset sizes as zero.
+  instance_ocpu_count         = local.flexible ? 0 : var.instance_ocpu_count
+  instance_memory_size_in_gbs = local.flexible ? 0 : var.instance_memory_size_in_gbs
   freeform_tags               = var.freeform_tags
   defined_tags                = var.defined_tags
 

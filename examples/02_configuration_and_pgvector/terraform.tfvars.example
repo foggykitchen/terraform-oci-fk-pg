@@ -1,7 +1,8 @@
-home_region = "eu-frankfurt-1"
+# home_region = "eu-frankfurt-1" # Optional override for IAM region discovery
 tenancy_ocid = "ocid1.tenancy.oc1..example"
 compartment_id = "ocid1.compartment.oc1..example"
 admin_cidr = "192.0.2.1/32"
-ssh_public_key = "<operator SSH public key>"
+# Optional. Omit to generate an RSA key pair with hashicorp/tls.
+# ssh_public_key = "<operator SSH public key>"
 password_secret_id = "ocid1.vaultsecret.oc1..example"
 password_secret_version = "1"
