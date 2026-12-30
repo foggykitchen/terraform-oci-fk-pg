@@ -50,6 +50,8 @@ VERIFIED · [RPO setup, update and metrics][dr], [SDK create][rpoSDK], D233–23
 
 VERIFIED · [Warm standby][dr] documents asynchronous WAL streaming. Its create request supplies the destination subnet and source system ID. [Client access][access] uses PostgreSQL TCP 5432. UNVERIFIED · transport ownership, WAL ports, inter-VCN route requirements and whether service-only transport works. Neither an API field nor a network diagram proves customer peering unnecessary. Design 04 with separate VCNs and one private client per region, Bastion endpoint to client TCP 22, client to local DB TCP 5432 and outbound HTTPS for packages. No cross-region NSG rule, public host, IGW, DRG or RPC. Verify replication with a committed marker before calling this topology ready.
 
+**Runtime observation · 2026-12-30.** [The marker test](../../examples/04_cross_region_warm_standby/README.md#observed-sql-results) verified A-to-B replication between the two independent VCNs with no customer DRG, RPC or cross-region NSG rules. This resolves the peering question for this deployment. After a [planned switchover](../../examples/04_cross_region_warm_standby/README.md#observed-switchover), reverse SQL replication also worked without adding customer peering. The internal WAL network path remains unverified.
+
 ### V7 · Lifecycle and role safety
 
 - VERIFIED · [Terraform dependency semantics][deps], R1600–1610. B consumes A's system ID so destruction orders B before A. The provider issues DeleteDbSystem without a detach sequence. [Deletion docs][delete] cover backup retention. Primary deletion while linked and whether a replica must be detached first are UNVERIFIED. Restore original roles before cleanup. If deletion is blocked, stop, inspect the service error and require a separately approved recovery plan. Do not delete the primary first or erase state.
@@ -86,13 +88,17 @@ VERIFIED rates · USD, retrieved 2026-12-29 from the [Oracle product feed][feed]
 |---|---|---|
 | Inputs | Existing subnet, DB NSGs, credentials, version, shape, sizing, storage, node count and reader flag. Optional per-node details lock in replacement-sensitive identity. | Two regional targets, independent networks, sizing, storage and configuration per system. Primary credentials and replication enforcement/seconds. Derive replica_of from A's ID. |
 | Composition | Share a single-node and HA pattern because count changes the same DB system at creation. Do not offer count as a day-two resize knob. | Two module instances with caller-owned primary and DR aliases. Existing compartment and private access hosts replace the labs' dedicated networks and clients. Both labs reuse a compartment. |
-| Access | Target provider for regional resources. Discover IAM home via region subscriptions or supply it explicitly. | Resolve IAM home once. Provide local access on each side. No peering until V6 is resolved. |
+| Access | Target provider for regional resources. Discover IAM home via region subscriptions or supply it explicitly. | Resolve IAM home once. Provide local access on each side. The tested replication path worked without customer peering. Plan application connectivity separately. |
 | Operations | Manual node failover, reconnect and inspect drift. One stack destroy, then backup inventory. | Manual switch, promotion, rejoin and switchback. Confirm roles before B then A cleanup. Inventory both regions. |
-| Readiness blockers | Verify application retries and health checks under load. In-place count changes and unplanned faults remain untested. | Service path, standby policies and placement, RPO effectiveness, delete constraints, recovery and drift reconciliation. |
+| Readiness blockers | Verify application retries and health checks under load. In-place count changes and unplanned faults remain untested. | RPO enforcement, disaster promotion and reconciliation after rebuilding a replica. |
 
 **03 · RUNTIME update, 2026-12-30.** The [controlled drill](../../examples/03_same_region_ha_replicas/README.md#observed-failover) placed one node in each of three ADs. AD-1 took over from AD-2 with unchanged endpoint names. The client confirmed a write about 22.6 seconds after CLI invocation. Reader connections intermittently failed even after ACTIVE. Test both endpoints with bounded retries before resuming traffic. Refresh the two computed role outputs after checking live node IDs. The subsequent normal plan returned 0 with all 18 resources unchanged.
 
-No landing-zone payload or automation is included. Example 04 still requires live evidence.
+**04 · RUNTIME update, 2026-12-30.** [Provisioning](../../examples/04_cross_region_warm_standby/README.md#deployment-checks) succeeded in 32m 59s without customer peering. OCI accepted a standby with its own configuration and no supplied credentials or management policy. Both systems reached ACTIVE. Verify roles with a fresh read and allow for stale initial outputs. A refresh-only apply reconciled the initial source role. A subsequent plan returned 0. Regional clients confirmed SQL visibility and pgvector parity. A planned switchover and reverse replication succeeded. Separate site identity from the current writer role. Route clients using verified live roles and gate further applies until the original topology is restored. The [switchback](../../examples/04_cross_region_warm_standby/README.md#observed-switchback) restored the original topology. All eleven records matched and the normal plan returned 0. The underlying transport and disaster promotion remain unverified.
+
+**04 · Cleanup update, 2026-12-30.** After switchback, [one destroy](../../examples/04_cross_region_warm_standby/README.md#cleanup-results) deleted B before A without manual detachment. Preserve the source dependency and inventory backups in both regions. A retained 3 GB of PITR backups. B retained none. Deleting the primary first was not tested.
+
+No landing-zone payload or automation is included.
 
 ## Source index
 

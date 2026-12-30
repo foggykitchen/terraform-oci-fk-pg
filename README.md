@@ -14,7 +14,9 @@ Create one private OCI Database with PostgreSQL system in an existing subnet. Th
 - Reference an existing Vault secret by version or supply a sensitive password.
 - Select an existing configuration or manage overrides and administrative extensions.
 - Schedule automatic backups, PITR and maintenance independently.
-- Export the primary endpoint, CA certificate and a password-free connection URI.
+- Configure up to eight nodes, a reader endpoint and optional per-node settings.
+- Create a warm standby in a second region and configure the primary's recovery point objective (RPO).
+- Export connection endpoints, node IDs, system role, CA certificate and a password-free connection URI.
 
 ## 📂 Repository Structure
 
@@ -42,11 +44,11 @@ OpenTofu or Terraform >= 1.11.0 and `oracle/oci >= 9.12.1, < 10.0.0`. Configure 
 
 ## 🚀 Usage
 
-For the existing single-node interface, pin the module to [v0.1.1](https://github.com/foggykitchen/terraform-oci-fk-pg/releases/tag/v0.1.1) and reference an existing versioned Vault secret. The examples in this repository use a relative source so you can test the checked-out code.
+For a single-node deployment, pin the module to [v0.2.0](https://github.com/foggykitchen/terraform-oci-fk-pg/releases/tag/v0.2.0) and reference an existing versioned Vault secret. The examples in this repository use a relative source so you can test the checked-out code.
 
 ```hcl
 module "pg" {
-  source         = "git::https://github.com/foggykitchen/terraform-oci-fk-pg.git?ref=v0.1.1"
+  source         = "git::https://github.com/foggykitchen/terraform-oci-fk-pg.git?ref=v0.2.0"
   compartment_id = var.compartment_id
   subnet_id      = var.subnet_id
   nsg_ids        = var.database_nsg_ids
@@ -66,7 +68,7 @@ See [private access and Vault](examples/01_private_postgresql_vault_secret/) and
 
 ## HA and DR
 
-Same-region HA reached **RUNTIME** validation on 2026-12-30. [The controlled failover](examples/03_same_region_ha_replicas/README.md#observed-failover) preserved the test marker and endpoint names. Clients had to reconnect. Cross-region warm standby has **STATIC** coverage only. Use the local examples until the tag is published. Each module instance manages one regional DB system. The caller supplies its provider.
+Same-region HA reached **RUNTIME** validation on 2026-12-30. [The controlled failover](examples/03_same_region_ha_replicas/README.md#observed-failover) preserved the test marker and endpoint names. Clients had to reconnect. The [cross-region SQL test](examples/04_cross_region_warm_standby/README.md#observed-sql-results) verified replication without a customer DRG or RPC. The [planned switchover](examples/04_cross_region_warm_standby/README.md#observed-switchover) also verified reverse replication. The [switchback](examples/04_cross_region_warm_standby/README.md#observed-switchback) restored the original roles. Disaster promotion remains untested. Each module instance manages one regional DB system. The caller supplies its provider.
 
 - [03 · Same-region HA](examples/03_same_region_ha_replicas/) uses three nodes and regional storage. OCI can promote a reader automatically. The reader endpoint on a single node routes to the writer. Enforce read-only privileges independently.
 - [04 · Cross-region warm standby](examples/04_cross_region_warm_standby/) creates two systems with separate configurations and caller-selected providers. Set `replication` on the prospective primary, sized at least 2 OCPUs and 32 GB. A module cannot validate a remote system given only its ID. Enforcement can suspend writes if lag exceeds the objective.
@@ -172,6 +174,15 @@ The provider has update paths for credentials, NSGs, sizing, IOPS, policies and 
 **DEPLOYED** for [example 01](examples/01_private_postgresql_vault_secret/README.md) in Frankfurt on 2026-12-29. OpenTofu created 18 resources in about 6 min 29 s. **RUNTIME** checks confirmed PostgreSQL 16.15 over TLS 1.3 with hostname verification from the private client through OCI Bastion. Cleanup removed all 18 managed resources in 6 minutes. OCI retained two PITR backups with seven-day retention.
 
 **RUNTIME** for [example 02](examples/02_configuration_and_pgvector/README.md#sql-verification-through-oci-bastion--2026-12-29) in Frankfurt on 2026-12-29. Both pgvector 0.8.0 smoke tests returned identical cosine distances over TLS 1.3. The second run inserted zero rows. See [verification, costs and live checklist](docs/validation.md). [OCI pricing](https://www.oracle.com/cloud/price-list/) includes service fees, compute, storage, performance units and backups. Retained backups may continue to cost money after deletion. Validate the estimate with the owner before any live work.
+
+**HA and DR validation on 2026-12-30.** The following times come from individual OpenTofu runs. Both final normal plans returned exit code 0. Both destroys left empty state.
+
+| Example | Apply | Recovery exercise | Destroy | PITR backups retained at teardown |
+|---|---:|---|---:|---|
+| [03 · Same-region HA](examples/03_same_region_ha_replicas/README.md#cleanup-results) | 7m 55s | First confirmed write 22.6s after failover invocation | 6m 01s | 2 totaling 2 GB |
+| [04 · Cross-region warm standby](examples/04_cross_region_warm_standby/README.md#cleanup-results) | 32m 59s | Switchover 4m 48.6s, switchback 4m 50.2s | 6m 01s | 2 totaling 3 GB in region A, none in B |
+
+See the [cost assumptions and limitations](docs/design/ha-dr-v0.2.0.md) before deploying either topology. The recovery timings are observations from the labs.
 
 ## Not in this release
 

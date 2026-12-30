@@ -1,11 +1,11 @@
 # Changelog
 
-## v0.2.0 — Unreleased
+## v0.2.0 — 2026-12-30
 
 - Added multi-node plans, optional per-node details, reader routing and instance identity outputs.
 - Added warm standby creation, primary RPO settings and role and replication outputs. Role changes remain manual.
 - Added private [HA](examples/03_same_region_ha_replicas/) and [warm standby](examples/04_cross_region_warm_standby/) labs with diagrams, SQL probes, recovery runbooks and cleanup inventories.
-- Extended the OCI compatibility workflow to both examples. [Example 03](examples/03_same_region_ha_replicas/) reached RUNTIME validation with TLS SQL probes, controlled failover and a clean plan after state refresh. Example 04 remains STATIC.
+- Extended the OCI compatibility workflow to both examples. [Example 03](examples/03_same_region_ha_replicas/) reached RUNTIME validation with TLS SQL probes, controlled failover and a clean plan after state refresh. Example 04 reached RUNTIME validation for cross-region SQL replication, read-only enforcement and pgvector. The planned A-to-B switchover and reverse SQL replication passed. Switchback restored the original roles and the normal plan returned 0. Disaster promotion remains untested.
 
 ## v0.1.1 — 2026-12-29
 
