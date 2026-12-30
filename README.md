@@ -66,7 +66,7 @@ See [private access and Vault](examples/01_private_postgresql_vault_secret/) and
 
 ## HA and DR
 
-These additions are **STATIC** on the v0.2.0 development branch. Use the local examples until the tag is published. Each module instance manages one regional DB system. The caller supplies its provider.
+Same-region HA reached **RUNTIME** validation on 2026-12-30. [The controlled failover](examples/03_same_region_ha_replicas/README.md#observed-failover) preserved the test marker and endpoint names. Clients had to reconnect. Cross-region warm standby has **STATIC** coverage only. Use the local examples until the tag is published. Each module instance manages one regional DB system. The caller supplies its provider.
 
 - [03 · Same-region HA](examples/03_same_region_ha_replicas/) uses three nodes and regional storage. OCI can promote a reader automatically. The reader endpoint on a single node routes to the writer. Enforce read-only privileges independently.
 - [04 · Cross-region warm standby](examples/04_cross_region_warm_standby/) creates two systems with separate configurations and caller-selected providers. Set `replication` on the prospective primary, sized at least 2 OCPUs and 32 GB. A module cannot validate a remote system given only its ID. Enforcement can suspend writes if lag exceeds the objective.

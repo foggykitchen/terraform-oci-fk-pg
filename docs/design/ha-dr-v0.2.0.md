@@ -88,9 +88,11 @@ VERIFIED rates · USD, retrieved 2026-12-29 from the [Oracle product feed][feed]
 | Composition | Share a single-node and HA pattern because count changes the same DB system at creation. Do not offer count as a day-two resize knob. | Two module instances with caller-owned primary and DR aliases. Existing compartment and private access hosts replace the labs' dedicated networks and clients. Both labs reuse a compartment. |
 | Access | Target provider for regional resources. Discover IAM home via region subscriptions or supply it explicitly. | Resolve IAM home once. Provide local access on each side. No peering until V6 is resolved. |
 | Operations | Manual node failover, reconnect and inspect drift. One stack destroy, then backup inventory. | Manual switch, promotion, rejoin and switchback. Confirm roles before B then A cleanup. Inventory both regions. |
-| Readiness blockers | Reader behavior during faults, actual placement, count-update safety, measured recovery and clean plan. | Service path, standby policies and placement, RPO effectiveness, delete constraints, recovery and drift reconciliation. |
+| Readiness blockers | Verify application retries and health checks under load. In-place count changes and unplanned faults remain untested. | Service path, standby policies and placement, RPO effectiveness, delete constraints, recovery and drift reconciliation. |
 
-No landing-zone payload or automation is included. Update the evidence after separately approved tests.
+**03 · RUNTIME update, 2026-12-30.** The [controlled drill](../../examples/03_same_region_ha_replicas/README.md#observed-failover) placed one node in each of three ADs. AD-1 took over from AD-2 with unchanged endpoint names. The client confirmed a write about 22.6 seconds after CLI invocation. Reader connections intermittently failed even after ACTIVE. Test both endpoints with bounded retries before resuming traffic. Refresh the two computed role outputs after checking live node IDs. The subsequent normal plan returned 0 with all 18 resources unchanged.
+
+No landing-zone payload or automation is included. Example 04 still requires live evidence.
 
 ## Source index
 

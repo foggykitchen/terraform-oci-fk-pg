@@ -1,4 +1,4 @@
-# v0.1.0 verification record
+# PostgreSQL module verification record
 
 2026-12-28 · STATIC · OpenTofu 1.11.6 on darwin_arm64. The mocked checks use no OCI profile. Both examples reached DEPLOYED and RUNTIME on 2026-12-29. Terraform CLI was not tested.
 
@@ -14,7 +14,13 @@ For both a clean v0.1.1 archive and this branch, run `tofu test -verbose -json` 
 | 01 | 3 | 862ce37f576b10c9 | 862ce37f576b10c9 |
 | 02 | 3 | 6d8fda511f0148fa | 6d8fda511f0148fa |
 
-[Example 03](../examples/03_same_region_ha_replicas/) and [example 04](../examples/04_cross_region_warm_standby/) are pending owner GO for each live step. Record actual regions privately, publish sanitized labels, timestamps, versions, elapsed times, errors, PITR window, second plan exit codes, SQL evidence, recovery measures and retained backup expiry. Update [landing-zone readiness](design/ha-dr-v0.2.0.md#landing-zone-readiness) after validation.
+### Example 03 · 2026-12-30 · RUNTIME
+
+[Example 03](../examples/03_same_region_ha_replicas/) deployed 18 resources in 7m 55s with OpenTofu 1.11.6 and OCI 9.16.0. The second plan returned 0. TLS checks verified marker visibility and SQLSTATE 25006 on the reader. A controlled AD-2 to AD-1 failover preserved the marker. The first confirmed write arrived about 22.6 seconds after invocation. The reader intermittently refused connections before 12 consecutive successful reads. A plan returned 2 for role outputs. After refresh-only reconciliation, the final plan returned 0. The ACTIVE PITR window spanned the drill. No restore was attempted.
+
+[Cleanup](../examples/03_same_region_ha_replicas/README.md#cleanup-results) took 6m 01s for all 18 resources. State was empty. OCI retained two 1 GB PITR backups with estimated expiry on 2027-01-06. Actual expiry and charges remain unverified.
+
+[Example 04](../examples/04_cross_region_warm_standby/) remains STATIC and requires owner GO for each live step. See [landing-zone readiness](design/ha-dr-v0.2.0.md#landing-zone-readiness).
 
 ## Verification results
 

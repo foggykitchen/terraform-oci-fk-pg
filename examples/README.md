@@ -13,7 +13,7 @@ These examples belong to the [FoggyKitchen.com training ecosystem](https://foggy
 | 03 | [**Same-region HA**](03_same_region_ha_replicas/) | Shared storage, reader endpoint and manual node failover drill |
 | 04 | [**Cross-region warm standby**](04_cross_region_warm_standby/) | Asynchronous WAL, RPO, planned switchover and manual DR |
 
-03 and 04 have mocked plan coverage only. Deployment, SQL and recovery measurements are pending owner GO.
+Example 03 includes [measured failover and SQL results](03_same_region_ha_replicas/README.md#observed-failover) and a [state refresh walkthrough](03_same_region_ha_replicas/README.md#reconciling-state-after-failover). Example 04 has mocked plan coverage only. Its deployment and DR drills are pending owner GO.
 
 ## Before You Start
 

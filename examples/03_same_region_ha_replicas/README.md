@@ -2,7 +2,7 @@
 
 Write to the primary, verify the row through the reader endpoint and measure reconnection after a controlled failover.
 
-This independent **Terraform/OpenTofu** lab belongs to the [FoggyKitchen.com training ecosystem](https://foggykitchen.com/). Its evidence level is **STATIC**. Deployment, SQL checks, screenshots and drills are pending owner GO.
+This independent **Terraform/OpenTofu** lab belongs to the [FoggyKitchen.com training ecosystem](https://foggykitchen.com/). Its evidence level is **RUNTIME** for the [SQL checks](#pre-failover-sql-results) and [controlled failover](#observed-failover). On 2026-12-30, OpenTofu reported three ACTIVE nodes across three availability domains, one primary and two replicas.
 
 ---
 
@@ -83,9 +83,16 @@ Use `bastion_id` and `client_ip` for SSH. `primary_endpoint`, `reader_endpoint`,
 
 | Measurement | Result |
 |---|---|
-| Apply to ACTIVE and second plan exit code | Pending owner GO |
-| Recovery drill and post-drill plan | Pending owner GO |
-| Destroy and residual inventory | Pending owner GO |
+| `tofu apply 03.tfplan` (OpenTofu 1.11.6, OCI 9.16.0) | 7m 55s total, including 7m 46s for the DB system. 18 added, 0 changed, 0 destroyed. |
+| Post-deployment `tofu plan -detailed-exitcode` | 4s, exit 0. No changes detected before failover. |
+| Controlled failover from AD-2 to AD-1 | First successful primary read after interruption at approximately 21.5s and confirmed write at 22.6s from CLI invocation |
+| Post-failover `tofu plan -detailed-exitcode` | 4s, exit 2. Two output changes, no infrastructure actions. |
+| `tofu plan -refresh-only -detailed-exitcode` | 4s, exit 2. Confirmed the two role outputs and the DB system timestamp. |
+| `tofu apply` of the saved refresh-only plan | 1.1s, exit 0. Updated state only. |
+| Final `tofu plan -detailed-exitcode` | 3.1s, exit 0. All 18 managed resources unchanged, no remaining drift or output changes. |
+| Bastion session termination | 8s, confirmed DELETED |
+| `tofu plan -destroy -detailed-exitcode` | 4.5s, exit 2. Reviewed 18 deletions with no additions or changes. |
+| `tofu destroy` | 6m 01s, exit 0. PostgreSQL took 5m 46s. [Two PITR backups remained](#cleanup-results). |
 
 ## 🖥️ Runtime Verification
 
@@ -125,7 +132,69 @@ PGHOST='<reader-fqdn>' PGPORT='<port>' psql -X -W -v marker="$MARKER" -f 02_read
 
 Confirm TLS on each connection. Expect one matching marker, recovery true, read-only on and SQLSTATE `25006` on the second connection. The test rolls back the probe even if a write unexpectedly succeeds. A missing marker can mean delayed visibility. Record elapsed time, verify the role and repeat only the reader probe with approval. Do not equate marker age with service RPO.
 
-### Manual failover outside Terraform · pending owner GO
+### Pre-failover SQL results
+
+On 2026-12-30 we used a 60-minute OCI Bastion port forwarding session to reach the private Oracle Linux 9 client over SSH. From there, psql 13.23 connected to each endpoint on TCP 5432 with the system CA and `sslmode=verify-full`. The automated run used a temporary password file in memory-backed storage on the client and removed it on exit. The excerpts below omit network and account identifiers.
+
+**Primary endpoint** · [01_writer.sql](sql/01_writer.sql) created the probe table and committed one marker.
+
+```text
+version|pg_is_in_recovery|current_setting
+PostgreSQL 16.15 OCI Optimized, 64-bit|f|off
+ssl|version|cipher
+t|TLSv1.3|TLS_AES_256_GCM_SHA384
+marker|written_at
+ha03-20261230T085959Z|2026-12-30 08:59:59.935395+00
+INSERT 0 1
+COMMIT
+writer_lsn
+0/18C9610
+```
+
+**Reader endpoint** · The first [02_reader.sql](sql/02_reader.sql) connection reported recovery mode and read-only access. The newly created table was not yet visible.
+
+```text
+psql:02_reader.sql:6: ERROR:  relation "public.fk_pg_03_probe" does not exist
+```
+
+We retried only the reader script with the original marker. It returned the committed row, rejected the test insert with SQLSTATE `25006` and exited successfully after rollback. The marker was 8.89 seconds old at the successful read. That interval includes the time before retrying and does not measure replication lag.
+
+```text
+ssl|version|cipher
+t|TLSv1.3|TLS_AES_256_GCM_SHA384
+in_recovery|read_only
+t|on
+marker|written_at|marker_age
+ha03-20261230T085959Z|2026-12-30 08:59:59.935395+00|00:00:08.888565
+Verified the committed marker on a read-only replica.
+BEGIN
+psql:02_reader.sql:20: ERROR:  cannot execute INSERT in a read-only transaction
+ROLLBACK
+Write SQLSTATE 25006
+Read-only write rejection verified.
+```
+
+**Final check** · We counted both marker values on each endpoint. Each returned one committed row and zero rows for the rejected insert. The reader endpoint can route connections to different replicas. This check covers endpoint behavior and does not establish visibility on every individual node.
+
+```sql
+SELECT pg_is_in_recovery() AS in_recovery,
+       current_setting('transaction_read_only') AS read_only,
+       count(*) FILTER (WHERE marker = :'marker') AS committed_rows,
+       count(*) FILTER (WHERE marker = :'marker' || '-rejected') AS rejected_rows
+FROM public.fk_pg_03_probe;
+```
+
+```text
+primary_endpoint
+in_recovery|read_only|committed_rows|rejected_rows
+f|off|1|0
+
+reader_endpoint
+in_recovery|read_only|committed_rows|rejected_rows
+t|on|1|0
+```
+
+### Manual failover outside Terraform
 
 Budget another $0.525 per running hour plus extras. Schedule downtime. From the operator workstation set `REGION` and `DB_ID` privately. Record the primary ID, other node IDs, both DNS names and addresses before and after the operation. The replicas API lists remote systems. Identify local readers by excluding the current primary from the instance list.
 
@@ -145,9 +214,103 @@ Record disconnects, first successful TLS reconnect and first successful write, n
 
 With separate approvals inspect `tofu plan -refresh-only` for output changes and repeat `tofu plan -detailed-exitcode`. Record any drift. Review a refresh-only apply separately if only computed IDs changed. Require a clean normal plan before resuming automation. Never use Terraform to force the original writer back.
 
+### Observed failover
+
+On 2026-12-30 we committed a fresh marker on AD-2, kept a psql session open and requested promotion of the AD-1 replica once. OCI subsequently reported all three nodes ACTIVE. The target node ID matched the new primary. AD-2 and AD-3 were replicas.
+
+Both endpoint FQDNs, ports, the primary endpoint IP and the CA certificate stayed unchanged. OCI did not report an IP for the reader endpoint in either connection-details response.
+
+The client made fresh TLS connections with `verify-full` about once per second, with a two-second connect timeout. The CLI ran on the operator workstation and SQL probes ran on the private client. Times relative to dispatch are approximate because the clocks were separate. These selected UTC events show the interruption and recovery.
+
+```text
+09:02:12.320  failover CLI started
+09:02:13.104  CLI exited 0
+09:02:19.660  last successful read before interruption
+09:02:20.661  existing psql session observed closed (exit 2)
+09:02:22.670  fresh connection probe failed
+09:02:33.808  primary read succeeded, original marker present
+09:02:33.818  first write probe failed
+09:02:34.884  retry confirmed one inserted row
+```
+
+The first successful read came **13.1 seconds** after the client observed the disconnect. The first confirmed write came **14.2 seconds** after that disconnect. The application had to reconnect. The pre-failover marker survived this drill.
+
+We repeated both SQL scripts with a new marker. The reader initially refused the connection. Retrying just the reader succeeded. Both endpoints returned the markers committed immediately before and after the role change.
+
+```text
+primary_endpoint
+PostgreSQL 16.15 OCI Optimized, 64-bit|f|off
+t|TLSv1.3|TLS_AES_256_GCM_SHA384
+INSERT 0 1
+COMMIT
+
+reader_endpoint
+t|TLSv1.3|TLS_AES_256_GCM_SHA384
+in_recovery|read_only
+t|on
+Verified the committed marker on a read-only replica.
+Write SQLSTATE 25006
+Read-only write rejection verified.
+
+marker
+ha03-20261230T090211Z
+ha03-20261230T090211Z-after
+(2 rows)
+```
+
+**Reader availability** · Two of six additional fresh connections returned `Connection refused` even though the system was ACTIVE. A later series of 12 fresh connections succeeded 12 times. Each reported recovery mode, read-only access and one matching marker. We did not isolate the cause of the refusals. Check both endpoints independently and use bounded reconnect retries.
+
+### Post-failover plan
+
+On 2026-12-30 the normal plan returned exit code 2. Inspection of the saved plan with `tofu show -json` confirmed that all 18 managed resources had the action `no-op`. The only observed DB system drift was the computed `time_updated` timestamp. OpenTofu proposed updating two outputs. The table maps the node IDs to availability domains.
+
+| Output | State before refresh | State verified after refresh |
+|---|---|---|
+| `primary_instance_id` | AD-2 | AD-1 |
+| `replica_instance_ids` | AD-1, AD-3 | AD-2, AD-3 |
+
+### Reconciling state after failover
+
+The initial plan left the previous primary ID in state. On 2026-12-30 we saved a separate refresh-only plan and checked it privately. Its two output values matched the normal plan. The only changed resource attribute was `time_updated`. We applied the reviewed refresh-only plan and verified the stored IDs against their availability domains. AD-1 remained primary, with AD-2 and AD-3 as replicas.
+
+The following commands use local filenames for the private plans. Review each plan before proceeding. Exit code 2 indicates a difference to inspect. Stop on errors or unexpected changes. Always check live roles before selecting a new failover target.
+
+```sh
+umask 077
+mkdir -p .local
+tofu plan -refresh-only -detailed-exitcode -out=.local/refresh.tfplan
+tofu show .local/refresh.tfplan
+# After review and approval, apply only the saved refresh-only plan.
+tofu apply .local/refresh.tfplan
+tofu plan -detailed-exitcode -out=.local/verify.tfplan
+```
+
+The apply and final plan reported the following results.
+
+```text
+Apply complete! Resources: 0 added, 0 changed, 0 destroyed.
+No changes. Your infrastructure matches the configuration.
+```
+
+Inspection of the final plan with `tofu show -json` confirmed 18 managed resources with action `no-op`, zero resource drift entries and zero changed outputs.
+
 ## 📸 OCI Console Screenshots
 
-Pending owner GO. Capture node placement, endpoints and the new primary after failover. Mask account details, identifiers, private addresses and hostnames. Put sanitized screenshots under `images/` with numbered captions. Record SQL output as sanitized text.
+![Database system nodes before failover with the primary in AD-2](images/oci_postgresql_same_region_ha_oci_console1.jpg)
+
+*Figure 2. Before failover, the primary ran in AD-2 and the replicas ran in AD-3 and AD-1. All three nodes were Active.*
+
+![Multi-node PostgreSQL system with reader endpoint enabled](images/oci_postgresql_same_region_ha_oci_console2.jpg)
+
+*Figure 3. PostgreSQL 16.15 exposed separate primary and reader hostnames. Standalone describes the role of the whole DB system. Within that system, three nodes shared regional storage.*
+
+![Database system nodes after promotion of the AD-1 replica](images/oci_postgresql_same_region_ha_oci_console3.jpg)
+
+*Figure 4. After failover, AD-1 served as primary and AD-2 became a replica. AD-3 remained a replica. The three node IDs matched Figure 2 before redaction.*
+
+### Point-in-time recovery before cleanup
+
+On 2026-12-30, the PostgreSQL `GetDbSystemPitrDetails` API reported `ACTIVE` with one recovery window from 08:48:27 to 09:14:37 UTC. The window spanned the failover at 09:02 UTC. The system had a seven-day STANDARD PITR policy. The backup inventory showed one ACTIVE PITR backup with seven-day retention before teardown. We did not perform a restore.
 
 ## 🔄 ForceNew and Drift
 
@@ -158,6 +321,33 @@ Subnet, fixed primary address, storage placement, administrator username, major 
 After confirming roles and reviewing a destroy plan, time one approved `tofu destroy` for the whole lab. Allow about $0.525/h plus extras until deletion completes.
 
 Terminate temporary sessions and remove exported lab keys and CA copies. Preserve operator-owned keys. Keep state until all resources have been accounted for. After approval inventory DB systems, configurations, scheduled and PITR backups, Bastions, clients, boot volumes, VNICs, NSGs, gateways, VCNs and optional IAM grants in every involved region. Record backup source type, size, creation time, retention, estimated expiry, verified deletion and actual charges. Report remaining resources explicitly. Never remove state entries to hide them. The existing compartment, Vault and secret remain.
+
+### Cleanup results
+
+On 2026-12-30 we terminated the port forwarding session, reviewed the destroy plan and ran one full `tofu destroy`. The existing compartment, Vault and secret were outside this stack. The optional IAM policy was disabled.
+
+```text
+Plan: 0 to add, 0 to change, 18 to destroy.
+module.pg.oci_psql_db_system.this: Destruction complete after 5m46s
+Destroy complete! Resources: 18 destroyed.
+```
+
+`tofu state list` returned no entries. The state contained zero resources and zero outputs. A separate OCI inventory confirmed the following results for this lab.
+
+| Component | Observed after teardown |
+|---|---|
+| PostgreSQL | DB system DELETED. No lab-specific configuration found. |
+| Access | Bastion and session DELETED. Client VM and boot volume TERMINATED. |
+| Client networking | VNIC attachment DETACHED. Direct VNIC lookup returned 404 (NotAuthorizedOrNotFound). |
+| Network | No matching VCN, subnets, NSGs, security lists, route table, NAT Gateway or Service Gateway remained in the inventory. |
+| Backups | Two ACTIVE PITR backups remained outside OpenTofu state. One existed before teardown and one appeared during deletion. |
+
+| Created (UTC) | Size | Retention | Estimated expiry (UTC) |
+|---|---:|---:|---|
+| 2026-12-30 08:47:48 | 1 GB | 7 days | 2027-01-06 08:47:48 |
+| 2026-12-30 09:16:36 | 1 GB | 7 days | 2027-01-06 09:16:36 |
+
+The estimates add the reported retention period to each creation time. Verify deletion in the backup inventory after those times. Storage charges may continue until expiry. Actual deletion times and final charges remain unverified.
 
 ## 🎓 Learning Outcomes
 
