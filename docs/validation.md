@@ -1,6 +1,32 @@
-# v0.1.0 verification record
+# PostgreSQL module verification record
 
-2026-12-28 · STATIC · OpenTofu 1.11.6 on darwin_arm64. The mocked checks use no OCI profile. Both examples reached DEPLOYED and RUNTIME on 2026-12-29. Terraform CLI was not tested.
+2026-12-28 · STATIC · OpenTofu 1.11.6 on darwin_arm64. The mocked checks use no OCI profile. Examples 01 and 02 reached DEPLOYED and RUNTIME on 2026-12-29. Terraform CLI was not tested.
+
+## HA and DR verification · 2026-12-29
+
+**STATIC** · OpenTofu 1.11.6. Formatting, isolated initialization without a backend, validation and mocked tests passed with oracle/oci 9.12.1 and 9.16.0. Each version passed 43 root tests and 3, 3, 2 and 2 tests for examples 01 through 04 respectively.
+
+For both a clean v0.1.1 archive and this branch, run `tofu test -verbose -json` with 9.12.1 in the three existing roots. Filter test_plan events from oci9.tftest.hcl. Key by run name and compare arrays containing planned_values.root_module, resource_changes and output_changes restricted to the baseline keys. Direct equality passed. SHA-256 prefixes use compact sorted-key JSON. New outputs, configuration metadata and timestamps are outside this comparison.
+
+| Root | Plans | v0.1.1 | HA/DR |
+|---|---:|---|---|
+| Module | 21 | 129c84839f1f6d72 | 129c84839f1f6d72 |
+| 01 | 3 | 862ce37f576b10c9 | 862ce37f576b10c9 |
+| 02 | 3 | 6d8fda511f0148fa | 6d8fda511f0148fa |
+
+### Example 03 · 2026-12-30 · RUNTIME
+
+[Example 03](../examples/03_same_region_ha_replicas/) deployed 18 resources in 7m 55s with OpenTofu 1.11.6 and OCI 9.16.0. The second plan returned 0. TLS checks verified marker visibility and SQLSTATE 25006 on the reader. A controlled AD-2 to AD-1 failover preserved the marker. The first confirmed write arrived about 22.6 seconds after invocation. The reader intermittently refused connections before 12 consecutive successful reads. A plan returned 2 for role outputs. After refresh-only reconciliation, the final plan returned 0. The ACTIVE PITR window spanned the drill. No restore was attempted.
+
+[Cleanup](../examples/03_same_region_ha_replicas/README.md#cleanup-results) took 6m 01s for all 18 resources. State was empty. OCI retained two 1 GB PITR backups with estimated expiry on 2027-01-06. Actual expiry and charges remain unverified.
+
+### Example 04 · 2026-12-30 · RUNTIME
+
+[Example 04](../examples/04_cross_region_warm_standby/README.md#deployment-checks) created 37 resources in 32m 59s. The source took 5m 10s and the standby took 27m 38s. OCI confirmed both ACTIVE with the expected roles and source link. The second plan took 7s and returned 2 for the stale primary role output. All 37 resources had action `no-op`. The approved refresh-only plan took 9.0s, its apply took 1.3s and the control plan returned 0 in 6.7s. The [SQL probes](../examples/04_cross_region_warm_standby/README.md#observed-sql-results) verified replication, SQLSTATE 25006 and pgvector 0.8.0 on both systems. The [A-to-B switchover](../examples/04_cross_region_warm_standby/README.md#observed-switchover) took 4m 48.6s from CLI invocation to OCI completion. All seven original markers survived. Two more replicated back to A, with a continuous timing of 37.429s for the last one.
+
+The [switchback](../examples/04_cross_region_warm_standby/README.md#observed-switchback) completed in 4m 50.2s. All eleven markers matched. The first new marker on A was visible on B after 57.170s. The refresh-only plan returned 2 for both computed update timestamps. The normal plan returned 0 with 37 unchanged resources. Neither plan was applied. Disaster promotion remains untested. See [landing-zone readiness](design/ha-dr-v0.2.0.md#landing-zone-readiness).
+
+[Example 04 cleanup](../examples/04_cross_region_warm_standby/README.md#cleanup-results) took 6m 01s. OpenTofu removed 37 resources in one destroy, deleting the standby before the primary. State was empty. Region A retained two PITR backups totaling 3 GB with estimated expiry on 2027-01-06. Region B retained none. Actual expiry and charges remain unverified.
 
 ## Verification results
 

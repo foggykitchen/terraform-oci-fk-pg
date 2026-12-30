@@ -13,3 +13,8 @@ locals {
   endpoint        = one(data.oci_psql_db_system_connection_detail.this.primary_db_endpoint)
   connection_hint = "postgresql://${var.admin_credentials.username}@${local.endpoint.fqdn}:${local.endpoint.port}/postgres?sslmode=verify-full"
 }
+
+locals {
+  standby             = var.replica_of != null
+  primary_instance_id = var.instance_count == 1 ? one(oci_psql_db_system.this.instances[*].id) : one(data.oci_psql_db_system_primary_db_instance.this[*].db_instance_id)
+}

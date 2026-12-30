@@ -1,0 +1,15 @@
+tenancy_ocid = "<tenancy-ocid>"
+compartment_id = "<compartment-ocid>"
+admin_cidr = "<operator-ipv4>/32"
+password_secret_id = "<primary-vault-secret-ocid>"
+password_secret_version = "1"
+# ssh_public_key = "<openssh-public-key>"
+# home_region = "<iam-home-region>"
+primary_region = "<region-a>"
+dr_region = "<region-b>"
+primary_ad = "<ad-in-region-a>"
+dr_ad = "<ad-in-region-b>"
+primary_vcn_cidr = "<private-prefix-a>/16"
+dr_vcn_cidr = "<private-prefix-b>/16"
+rpo_enforced = false
+rpo_seconds = 300

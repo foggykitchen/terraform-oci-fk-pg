@@ -11,7 +11,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        root: [".", "examples/01_private_postgresql_vault_secret", "examples/02_configuration_and_pgvector"]
+        root:
+          - "."
+          - examples/01_private_postgresql_vault_secret
+          - examples/02_configuration_and_pgvector
+          - examples/03_same_region_ha_replicas
+          - examples/04_cross_region_warm_standby
     env:
       TF_IN_AUTOMATION: "1"
       TF_INPUT: "0"

@@ -31,3 +31,5 @@ client-ssh.*
 # Unredacted OCI Console captures
 /examples/01_private_postgresql_vault_secret/.local/
 /examples/02_configuration_and_pgvector/.local/
+/examples/03_same_region_ha_replicas/.local/
+/examples/04_cross_region_warm_standby/.local/
